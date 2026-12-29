@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>KV Communicatietool</title>
-<meta name="robots" content="noindex"><meta name="theme-color" content="#F4F1EB"><link rel="icon" href="logo-kv-c.png">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#F4F1EB"><link rel="icon" href="logo-kv-a.png">
 <style>
 @font-face{font-family:Lulo;src:url(lulo.woff2);font-display:swap}
 @font-face{font-family:"K-ttc-600";src:url(k-ttc-600.woff2);font-display:swap}
@@ -53,7 +53,7 @@ textarea{width:100%;border:1.5px solid #cfc8ba;border-radius:12px;padding:12px 1
 @media(max-width:560px){#side{flex-wrap:wrap;gap:8px 4px}#side label{order:1;margin-left:auto}#side img{margin-right:calc(100% - 204px)}#side button{order:2;flex:1 1 40%;justify-content:center}.th{height:300px}}
 </style>
 <div id="in" hidden></div>
-<div id="shell" hidden><aside id="side"><img src="logo-kv-c.png" alt="Kunst Veredelt"><button id="n-home" data-v="home"></button><button id="n-cal" data-v="cal"></button>
+<div id="shell" hidden><aside id="side"><img src="logo-kv-a.png" alt="Kunst Veredelt"><button id="n-home" data-v="home"></button><button id="n-cal" data-v="cal"></button>
 <button id="n-lez" data-v="lez"></button><div id="wie"></div><label for="who" hidden>Aangemeld als<select id="who"><option value="DB">Lore</option><option value="MF">Rhine</option><option value="HM">Bart</option><option value="F">Kasper</option></select></label></aside>
 <main><section class="page" id="home"><div class="hdr"><div><h1>Nieuwsbrieven</h1><p class="sub" id="sub-home"></p></div><button class="btn pri" id="new"></button></div><div class="cards" id="cards"></div></section>
 
@@ -186,8 +186,8 @@ fieldset{border:0;margin:0 0 14px;padding:0}legend{padding:0;font-weight:600;fon
 
 :root{--bot:#F4F1EB;--hov:#E8E2D5;--hair:#D8D0C0;--ws:#E4DDCE}
 body,#bar,#insp,#pop,dialog,#side,#in{background:var(--bot)!important}
-#side{border-right:1px solid var(--ink)!important}#side button:not([aria-current=page]):hover{background:var(--hov)!important}#side #wie button{background:none!important}
-#bar{border-bottom:1px solid var(--ink)!important}#insp{border-left:1px solid var(--hair)!important}#kb{background:var(--bot)}
+#side{border:0!important;background:#E9E3D7!important}#side button:not([aria-current=page]):hover{background:#DDD5C5!important}#side #wie button{background:none!important}
+#bar{border:0!important}#insp{border:0!important}#kb{background:var(--bot)}
 .quick input,.fd input:not([type=range]),.fd select,textarea,#side select{background:transparent!important;border-color:#A89F8D!important}
 .gk{background:transparent;border-color:#B5AC9A}.gk[aria-pressed=true]{background:var(--c)}.stt[data-s=t]{background:transparent!important}
 .btn{background:transparent;border:1.5px solid var(--ink)}.btn.pri{background:var(--ink)}.btn.gh{border-color:transparent}.btn:hover{background:var(--hov)}.btn.pri:hover{background:#000}
@@ -196,7 +196,7 @@ body,#bar,#insp,#pop,dialog,#side,#in{background:var(--bot)!important}
 .ce{background:var(--bot)}.ce.va,.jg .va,.leg .va{background:#E8E2D5!important}.ch.on_,.jg b.on_{background:var(--bot)!important}.mk,.ce{border-color:#CFC6B4}
 .th{border-color:#CFC6B4}.row,.lz,.sr,.ck{border-color:#D8D0C0}.now{background:none}
 #in form{background:none!important;padding:0!important}
-@media(max-width:820px){#side{border-right:0!important;border-bottom:1px solid var(--ink)}}
+@media(max-width:820px){#side{border:0!important}}
 @media(max-width:940px){#insp{border:0!important}}
 </style>
 <div id="pop" hidden></div><div id="toast" role="status" hidden></div><dialog id="dlg"></dialog>
