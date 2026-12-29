@@ -9,7 +9,7 @@ const KF={ttc:["TT Commons",[600],0,-0.03,0.98,1]},KW={400:'Gewoon',500:'Medium'
 /* lettertype van de kop: per brief, anders voor alle brieven */
 const kp=l=>{const x=l.kop?l:S,id=x.kop||'ttc-600',i=id.lastIndexOf('-'),f=id.slice(0,i),k=KF[f]||KF.ttc;return{id,f,w:+id.slice(i+1),k,up:x.kc??!!k[2]}};
 const kl=l=>document.fonts.load(`20px "K-${kp(l).id}"`);
-const GL={A:['Iedereen','#272727','kv','a'],...G},kleur=g=>g==='F'?'#F4D9A0':GL[g][1];
+const GL={A:['Alle leden','#272727','kv','a'],...G},kleur=g=>g==='F'?'#F4D9A0':GL[g][1];
 const url=x=>x[6],ST={z:'Zeker',v:'Onder voorbehoud',t:'Nog te bepalen'};
 let PH={},FU={},SITE=[],BR=null;
 const LEEG="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#EFEAE1"/></svg>');
@@ -63,7 +63,7 @@ const wn=t=>{const n=Math.round((D(today)-D(iso(new Date(t))))/864e5),d=new Date
 const wie=l=>`<i class="dot" style="--c:${l.g==='F'?'#E3B95B':GL[l.g][1]}"></i>${GL[l.g][0]}`,vast=l=>!!(l.verz||l.plan);
 const uur=t=>{const d=new Date(t);return d.getHours()+'u'+(d.getMinutes()?String(d.getMinutes()).padStart(2,'0'):'')},dgn=(a,b)=>Math.round((D(iso(new Date(a)))-D(iso(new Date(b))))/864e5);
 const dag=t=>{const n=dgn(t,Date.now()),d=new Date(t);return n===0?'vandaag':n===1?'morgen':n===-1?'gisteren':DG[d.getDay()]+' '+d.getDate()+' '+MD[d.getMonth()]};
-const aan=g=>({A:'iedereen',F:'de fans'})[g]||'de '+GL[g][0];
+const aan=g=>({A:'alle leden',F:'de fans'})[g]||'de '+GL[g][0];
 /* te veel mails kort na elkaar: brieven voor dezelfde mensen binnen drie dagen */
 let VM=[];
 const zelfde=(a,b)=>a===b||(a==='A'&&b!=='F')||(b==='A'&&a!=='F');
