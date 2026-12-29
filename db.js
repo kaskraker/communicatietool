@@ -17,6 +17,7 @@
     },
     in: (email, password) => sb.auth.signInWithPassword({ email, password }),
     nieuw: (email, password) => sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } }),
+    async profiel(naam, groep) { const r = los(await sb.from('kv_team').update({ naam, groep }).eq('user_id', DB.ik.user_id).select('naam,groep')); if (!r.length) throw new Error('niet bewaard'); namen[DB.ik.user_id] = naam },
     vergeten: email => sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }),
     wachtwoord: password => sb.auth.updateUser({ password }),
     async uit() { await sb.auth.signOut(); location.reload() },
@@ -47,8 +48,8 @@
       return f.map(x => ({ ...x, vol: u[x.id + '.jpg'], mini: u['t-' + x.id + '.jpg'] || u[x.id + '.jpg'] })).filter(x => x.vol);
     },
     async foto(id, soort, titel, vol, mini) {
-      const st = sb.storage.from('kv-fotos'), o = { contentType: 'image/jpeg', upsert: true };
-      los(await st.upload(id + '.jpg', vol, o)); los(await st.upload('t-' + id + '.jpg', mini, o));
+      const st = sb.storage.from('kv-fotos'), o = b => ({ contentType: b.type || 'image/jpeg', upsert: true });
+      los(await st.upload(id + '.jpg', vol, o(vol))); los(await st.upload('t-' + id + '.jpg', mini, o(mini)));
       return (await DB.links([los(await sb.from('kv_fotos').upsert({ id, soort, titel }).select().single())]))[0];
     },
     async mailbeeld(blob) {
