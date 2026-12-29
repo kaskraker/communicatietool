@@ -27,15 +27,18 @@
       throw new Error(m);
     },
     async laad() {
-      const [d, b, w, f, t] = (await Promise.all([sb.from('kv_data').select('id,inhoud,bijgewerkt'), sb.from('kv_brieven').select('id,inhoud,bijgewerkt,verzonden,gepland,door').order('bijgewerkt', { ascending: false }), sb.from('kv_web').select('*').order('d'), sb.from('kv_fotos').select('*').order('sinds'), sb.from('kv_team').select('user_id,naam')])).map(los);
+      const [d, b, w, f, t, a] = (await Promise.all([sb.from('kv_data').select('id,inhoud,bijgewerkt'), sb.from('kv_brieven').select('id,inhoud,bijgewerkt,verzonden,gepland,door').order('bijgewerkt', { ascending: false }), sb.from('kv_web').select('*').order('d'), sb.from('kv_fotos').select('*').order('sinds'), sb.from('kv_team').select('user_id,naam'), sb.from('kv_archief').select('id,datum,titel,groep,door').order('datum', { ascending: false })])).map(los);
       bekend.clear(); namen = Object.fromEntries(t.map(x => [x.user_id, x.naam]));
       const ev = d.map(r => { const o = { ...r.inhoud, id: r.id }; bekend.set('kv_data:' + r.id, { j: kap(o), s: r.bijgewerkt }); return o });
       const L = b.map(r => { const o = { ...r.inhoud, id: r.id, ...stand(r), by: namen[r.door] || '', at: r.bijgewerkt }; bekend.set('kv_brieven:' + r.id, { j: kap(o), s: r.bijgewerkt }); return o });
-      return { ev, L, web: w, fotos: await DB.links(f) };
+      return { ev, L, web: w, fotos: await DB.links(f), oud: a.map(x => ({ id: x.id, t: x.titel, g: x.groep, by: x.door, verz: x.datum })) };
     },
     async mails() {
       return los(await sb.from('kv_brieven').select('id,g:inhoud->>g,verzonden,gepland,door').or('verzonden.not.is.null,gepland.not.is.null')).map(r => ({ id: r.id, g: r.g, by: namen[r.door] || '', ...stand(r) }));
     },
+    /* nieuwsbrieven van voor deze app, met hun oorspronkelijke opmaak */
+    async oud(id) { return los(await sb.from('kv_archief').select('html').eq('id', id).single()).html },
+    async oudBij(b) { for (let i = 0; i < b.length; i += 5) los(await sb.from('kv_archief').upsert(b.slice(i, i + 5))) },
     /* tijdelijke links: de fotobibliotheek is niet openbaar */
     async links(f) {
       if (!f.length) return [];
