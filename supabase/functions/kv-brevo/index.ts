@@ -3,6 +3,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Content-Type": "application/json" };
 const uit = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: cors });
 const NAAM: Record<string, string> = { HM: "KV Harmonie", DB: "KV Drumband", MF: "KV Muziekfabriek", F: "KV Fans" };
+/* een brief aan iedereen gaat naar de drie ledenlijsten; Brevo stuurt elk adres maar één keer */
+const LEDEN = ["HM", "DB", "MF"];
 const mailOk = (e: string) => /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(e);
 class Fout extends Error { constructor(m: string, public s = 502) { super(m); } }
 async function brevo(pad: string, methode = "GET", body?: unknown) {
@@ -23,6 +25,13 @@ async function lijsten() {
   }
   return m;
 }
+async function ledental(m: Record<string, { id: number; aantal: number }>) {
+  const s = new Set<string>();
+  await Promise.all(LEDEN.filter((g) => m[g].aantal).map(async (g) => {
+    for (let o = 0; o < 5000; o += 500) { const c = (await brevo(`/contacts/lists/${m[g].id}/contacts?limit=500&offset=${o}`)).contacts ?? []; c.forEach((x: { email: string }) => s.add(x.email)); if (c.length < 500) break; }
+  }));
+  return s.size;
+}
 async function afzender() {
   const s = ((await brevo("/senders")).senders ?? []).filter((x: { active: boolean }) => x.active);
   const a = s.find((x: { email: string }) => x.email.endsWith("@kunst-veredelt.be")) ?? s[0];
@@ -42,10 +51,10 @@ Deno.serve(async (req) => {
     if (!ik) return uit({ fout: "Meld je eerst aan." }, 403);
     if (!Deno.env.get("BREVO_API_KEY")) return uit({ gekoppeld: false });
     const b = await req.json().catch(() => ({})), g = String(b.groep ?? "");
-    if (b.actie !== "status" && b.actie !== "resultaat" && !NAAM[g]) return uit({ fout: "Onbekende groep." }, 400);
+    if (b.actie !== "status" && b.actie !== "resultaat" && b.actie !== "cijfers" && b.actie !== "los" && !NAAM[g] && !(g === "A" && ["test", "verstuur", "plan"].includes(b.actie))) return uit({ fout: "Onbekende groep." }, 400);
     if (b.actie === "status") {
       const l = await lijsten(), acc = await brevo("/account"); let a = null; try { a = await afzender(); } catch { /* nog geen afzender */ }
-      return uit({ gekoppeld: true, aantallen: Object.fromEntries(Object.entries(l).map(([k, v]) => [k, v.aantal])), afzender: a?.email ?? "", eigenDomein: !!a?.email.endsWith("@kunst-veredelt.be"), plan: acc.plan ?? [] });
+      return uit({ gekoppeld: true, aantallen: { ...Object.fromEntries(Object.entries(l).map(([k, v]) => [k, v.aantal])), A: await ledental(l) }, afzender: a?.email ?? "", eigenDomein: !!a?.email.endsWith("@kunst-veredelt.be"), plan: acc.plan ?? [] });
     }
     if (b.actie === "lezers") {
       const id = (await lijsten())[g].id, uitvoer = [], v = await velden();
@@ -69,7 +78,7 @@ Deno.serve(async (req) => {
       await brevo(`/contacts/lists/${(await lijsten())[g].id}/contacts/remove`, "POST", { emails: [String(b.email)] });
       return uit({ ok: true });
     }
-    if (b.actie === "test" || b.actie === "verstuur") {
+    if (b.actie === "test" || b.actie === "verstuur" || b.actie === "plan") {
       const html = String(b.html ?? ""), subject = String(b.onderwerp ?? "").trim().slice(0, 200);
       if (!subject) return uit({ fout: "Vul eerst een onderwerp in." }, 400);
       if (html.length < 500 || html.length > 900000 || !html.includes("{{ unsubscribe }}")) return uit({ fout: "De mail is niet volledig." }, 400);
@@ -83,20 +92,40 @@ Deno.serve(async (req) => {
         finally { await brevo(`/emailCampaigns/${c.id}`, "DELETE").catch(() => 0); }
         return uit({ ok: true, naar: ik.email });
       }
-      if (!l[g].aantal) return uit({ fout: "Deze groep heeft nog geen lezers." }, 409);
-      const { data: brief } = await db.from("kv_brieven").update({ verzonden: new Date().toISOString() }).eq("id", String(b.id)).is("verzonden", null).select();
-      if (!brief?.length) return uit({ fout: "Deze nieuwsbrief is al verstuurd of bestaat niet meer." }, 409);
+      const doel = g === "A" ? LEDEN : [g], aantal = g === "A" ? await ledental(l) : l[g].aantal, plan = b.actie === "plan", op = new Date(String(b.op ?? ""));
+      if (!aantal) return uit({ fout: "Deze groep heeft nog geen lezers." }, 409);
+      if (plan && !(op.getTime() > Date.now() + 120000 && op.getTime() < Date.now() + 366 * 864e5)) return uit({ fout: "Kies een later tijdstip." }, 400);
+      const stand = plan ? { gepland: op.toISOString() } : { verzonden: new Date().toISOString() };
+      const { data: brief } = await db.from("kv_brieven").update({ ...stand, door: user!.id }).eq("id", String(b.id)).eq("inhoud->>g", g).is("verzonden", null).is("gepland", null).select("id");
+      if (!brief?.length) return uit({ fout: "Deze nieuwsbrief is al verstuurd of ingepland, of bestaat niet meer." }, 409);
       let id = 0;
       try {
-        id = (await brevo("/emailCampaigns", "POST", { ...basis, name: subject, recipients: { listIds: [l[g].id] } })).id;
-        await brevo(`/emailCampaigns/${id}/sendNow`, "POST");
+        id = (await brevo("/emailCampaigns", "POST", { ...basis, name: subject, recipients: { listIds: doel.map((x) => l[x].id) }, ...(plan && { scheduledAt: op.toISOString() }) })).id;
+        if (!plan) await brevo(`/emailCampaigns/${id}/sendNow`, "POST");
       } catch (e) {
-        await db.from("kv_brieven").update({ verzonden: null }).eq("id", String(b.id));
+        await db.from("kv_brieven").update({ verzonden: null, gepland: null }).eq("id", String(b.id));
         if (id) await brevo(`/emailCampaigns/${id}`, "DELETE").catch(() => 0);
         throw e;
       }
       await db.from("kv_brieven").update({ campagne: id }).eq("id", String(b.id));
-      return uit({ ok: true, aantal: l[g].aantal });
+      return uit({ ok: true, aantal });
+    }
+    if (b.actie === "los") {
+      const { data: br } = await db.from("kv_brieven").select("campagne,gepland,verzonden").eq("id", String(b.id)).maybeSingle();
+      if (!br?.gepland || br.verzonden) return uit({ fout: "Deze nieuwsbrief is niet ingepland." }, 409);
+      if (new Date(br.gepland).getTime() < Date.now() + 60000) return uit({ fout: "Te laat: deze nieuwsbrief vertrekt nu of is al vertrokken." }, 409);
+      if (!br.campagne) return uit({ fout: "Het inplannen is nog bezig. Probeer het zo dadelijk opnieuw." }, 409);
+      /* pas vrijgeven als Brevo zeker niets meer verstuurt */
+      await brevo(`/emailCampaigns/${br.campagne}/status`, "PUT", { status: "suspended" });
+      const st = (await brevo(`/emailCampaigns/${br.campagne}`)).status;
+      if (st !== "suspended" && st !== "draft") return uit({ fout: "Brevo kon de brief niet tegenhouden. Kijk het na in Brevo zelf." }, 502);
+      await db.from("kv_brieven").update({ gepland: null, campagne: null }).eq("id", String(b.id));
+      return uit({ ok: true });
+    }
+    if (b.actie === "cijfers") {
+      const { data: br } = await db.from("kv_brieven").select("id,campagne").not("campagne", "is", null), c = (await brevo("/emailCampaigns?status=sent&statistics=globalStats&limit=50&sort=desc")).campaigns ?? [], o: Record<string, unknown> = {};
+      for (const x of br ?? []) { const s = c.find((y: { id: number }) => y.id === x.campagne)?.statistics?.globalStats; if (s?.delivered) o[x.id] = { aangekomen: s.delivered, geopend: s.uniqueViews ?? 0 }; }
+      return uit({ cijfers: o });
     }
     if (b.actie === "resultaat") {
       const { data: br } = await db.from("kv_brieven").select("campagne").eq("id", String(b.id)).maybeSingle();

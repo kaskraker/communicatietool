@@ -2,8 +2,11 @@
 (() => {
   const URL_ = 'https://zgwpvryzfibbzrxyhfee.supabase.co', KEY = 'sb_publishable_t702LIH3iFqfLKRoTGkNHA__DkBMgl_';
   const sb = window.supabase.createClient(URL_, KEY, { auth: { storageKey: 'kv-nieuwsbrief' } });
-  const bekend = new Map(), kap = o => { const { id, verz, ...r } = o; return JSON.stringify(r) };
+  const bekend = new Map(), kap = o => { const { id, verz, plan, by, at, ...r } = o; return JSON.stringify(r) };
   const los = ({ data, error }) => { if (error) throw error; return data };
+  let namen = {};
+  /* een ingeplande brief waarvan het uur voorbij is, is verstuurd */
+  const stand = r => r.verzonden ? { verz: r.verzonden } : !r.gepland ? {} : new Date(r.gepland) <= new Date() ? { verz: r.gepland } : { plan: r.gepland };
   const DB = window.DB = {
     sb, ik: null, status: () => {}, botsing: () => {},
     async sessie() {
@@ -24,11 +27,14 @@
       throw new Error(m);
     },
     async laad() {
-      const [d, b, w, f] = (await Promise.all([sb.from('kv_data').select('id,inhoud,bijgewerkt'), sb.from('kv_brieven').select('id,inhoud,bijgewerkt,verzonden').order('bijgewerkt', { ascending: false }), sb.from('kv_web').select('*').order('d'), sb.from('kv_fotos').select('*').order('sinds')])).map(los);
-      bekend.clear();
+      const [d, b, w, f, t] = (await Promise.all([sb.from('kv_data').select('id,inhoud,bijgewerkt'), sb.from('kv_brieven').select('id,inhoud,bijgewerkt,verzonden,gepland,door').order('bijgewerkt', { ascending: false }), sb.from('kv_web').select('*').order('d'), sb.from('kv_fotos').select('*').order('sinds'), sb.from('kv_team').select('user_id,naam')])).map(los);
+      bekend.clear(); namen = Object.fromEntries(t.map(x => [x.user_id, x.naam]));
       const ev = d.map(r => { const o = { ...r.inhoud, id: r.id }; bekend.set('kv_data:' + r.id, { j: kap(o), s: r.bijgewerkt }); return o });
-      const L = b.map(r => { const o = { ...r.inhoud, id: r.id, ...(r.verzonden && { verz: r.verzonden }) }; bekend.set('kv_brieven:' + r.id, { j: kap(o), s: r.bijgewerkt }); return o });
+      const L = b.map(r => { const o = { ...r.inhoud, id: r.id, ...stand(r), by: namen[r.door] || '', at: r.bijgewerkt }; bekend.set('kv_brieven:' + r.id, { j: kap(o), s: r.bijgewerkt }); return o });
       return { ev, L, web: w, fotos: await DB.links(f) };
+    },
+    async mails() {
+      return los(await sb.from('kv_brieven').select('id,g:inhoud->>g,verzonden,gepland,door').or('verzonden.not.is.null,gepland.not.is.null')).map(r => ({ id: r.id, g: r.g, by: namen[r.door] || '', ...stand(r) }));
     },
     /* tijdelijke links: de fotobibliotheek is niet openbaar */
     async links(f) {
@@ -57,7 +63,7 @@
       const { ev, L } = DB.wacht, werk = []; DB.wacht = null;
       for (const [t, rij] of [['kv_data', ev], ['kv_brieven', L]]) {
         const nu = new Set();
-        for (const o of rij) { nu.add(t + ':' + o.id); if (!o.verz && bekend.get(t + ':' + o.id)?.j !== kap(o)) werk.push([t, o.id, kap(o)]) }
+        for (const o of rij) { nu.add(t + ':' + o.id); if (!o.verz && !o.plan && bekend.get(t + ':' + o.id)?.j !== kap(o)) werk.push([t, o.id, kap(o)]) }
         for (const k of bekend.keys()) if (k.startsWith(t + ':') && !nu.has(k)) werk.push([t, k.slice(t.length + 1), null]);
       }
       try {
