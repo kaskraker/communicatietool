@@ -1,0 +1,109 @@
+// Lezers en verzending via Brevo. De sleutel staat enkel hier (BREVO_API_KEY), nooit in de app.
+import { createClient } from "npm:@supabase/supabase-js@2";
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Content-Type": "application/json" };
+const uit = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: cors });
+const NAAM: Record<string, string> = { HM: "KV Harmonie", DB: "KV Drumband", MF: "KV Muziekfabriek", F: "KV Fans" };
+const mailOk = (e: string) => /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(e);
+class Fout extends Error { constructor(m: string, public s = 502) { super(m); } }
+async function brevo(pad: string, methode = "GET", body?: unknown) {
+  const r = await fetch("https://api.brevo.com/v3" + pad, { method: methode, headers: { "api-key": Deno.env.get("BREVO_API_KEY")!, accept: "application/json", "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : {}; } catch { /* geen json */ }
+  if (!r.ok) throw new Fout("Brevo: " + (j?.message ?? "fout " + r.status));
+  return j;
+}
+async function lijsten() {
+  const m: Record<string, { id: number; aantal: number }> = {}, alle = [];
+  for (let o = 0; ; o += 50) { const j = await brevo(`/contacts/lists?limit=50&offset=${o}`); alle.push(...(j.lists ?? [])); if ((j.lists ?? []).length < 50) break; }
+  for (const [g, n] of Object.entries(NAAM)) { const l = alle.find((x) => x.name === n); if (l) m[g] = { id: l.id, aantal: l.uniqueSubscribers ?? l.totalSubscribers ?? 0 }; }
+  const mist = Object.keys(NAAM).filter((g) => !m[g]);
+  if (mist.length) {
+    const f = (await brevo("/contacts/folders?limit=50")).folders ?? [];
+    const map = f.find((x: { name: string }) => x.name === "Kunst Veredelt")?.id ?? (await brevo("/contacts/folders", "POST", { name: "Kunst Veredelt" })).id;
+    for (const g of mist) m[g] = { id: (await brevo("/contacts/lists", "POST", { name: NAAM[g], folderId: map })).id, aantal: 0 };
+  }
+  return m;
+}
+async function afzender() {
+  const s = ((await brevo("/senders")).senders ?? []).filter((x: { active: boolean }) => x.active);
+  const a = s.find((x: { email: string }) => x.email.endsWith("@kunst-veredelt.be")) ?? s[0];
+  if (!a) throw new Fout("Er is in Brevo nog geen bevestigde afzender.", 409);
+  return a as { name: string; email: string };
+}
+async function velden() {
+  const n = ((await brevo("/contacts/attributes")).attributes ?? []).map((x: { name: string }) => x.name);
+  return { voor: ["FIRSTNAME", "VOORNAAM", "PRENOM"].find((x) => n.includes(x)), achter: ["LASTNAME", "ACHTERNAAM", "NOM"].find((x) => n.includes(x)) };
+}
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  try {
+    const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+    const { data: { user } } = await db.auth.getUser((req.headers.get("Authorization") ?? "").replace("Bearer ", ""));
+    const { data: ik } = user ? await db.from("kv_team").select("*").eq("user_id", user.id).maybeSingle() : { data: null };
+    if (!ik) return uit({ fout: "Meld je eerst aan." }, 403);
+    if (!Deno.env.get("BREVO_API_KEY")) return uit({ gekoppeld: false });
+    const b = await req.json().catch(() => ({})), g = String(b.groep ?? "");
+    if (b.actie !== "status" && b.actie !== "resultaat" && !NAAM[g]) return uit({ fout: "Onbekende groep." }, 400);
+    if (b.actie === "status") {
+      const l = await lijsten(), acc = await brevo("/account"); let a = null; try { a = await afzender(); } catch { /* nog geen afzender */ }
+      return uit({ gekoppeld: true, aantallen: Object.fromEntries(Object.entries(l).map(([k, v]) => [k, v.aantal])), afzender: a?.email ?? "", eigenDomein: !!a?.email.endsWith("@kunst-veredelt.be"), plan: acc.plan ?? [] });
+    }
+    if (b.actie === "lezers") {
+      const id = (await lijsten())[g].id, uitvoer = [], v = await velden();
+      for (let o = 0; o < 5000; o += 500) {
+        const j = await brevo(`/contacts/lists/${id}/contacts?limit=500&offset=${o}`);
+        for (const c of j.contacts ?? []) uitvoer.push({ email: c.email, naam: [c.attributes?.[v.voor ?? ""], c.attributes?.[v.achter ?? ""]].filter(Boolean).join(" "), uit: !!c.emailBlacklisted });
+        if ((j.contacts ?? []).length < 500) break;
+      }
+      return uit({ lezers: uitvoer });
+    }
+    if (b.actie === "toevoegen") {
+      const m = (Array.isArray(b.mensen) ? b.mensen : []).map((x: { email: string; naam: string }) => ({ email: String(x.email ?? "").trim().toLowerCase(), naam: String(x.naam ?? "").trim().slice(0, 100) })).filter((x: { email: string }) => mailOk(x.email)).slice(0, 2000);
+      if (!m.length) return uit({ fout: "Geen geldig e-mailadres gevonden." }, 400);
+      const id = (await lijsten())[g].id, v = await velden();
+      const attr = (n: string) => { const [a, ...r] = n.split(/\s+/), o: Record<string, string> = {}; if (a && v.voor) o[v.voor] = a; if (r.length && v.achter) o[v.achter] = r.join(" "); return o; };
+      if (m.length <= 20) for (const x of m) await brevo("/contacts", "POST", { email: x.email, attributes: attr(x.naam), listIds: [id], updateEnabled: true });
+      else await brevo("/contacts/import", "POST", { jsonBody: m.map((x: { email: string; naam: string }) => ({ email: x.email, attributes: attr(x.naam) })), listIds: [id], updateExistingContacts: true, emptyContactsAttributes: false });
+      return uit({ ok: true, aantal: m.length, later: m.length > 20 });
+    }
+    if (b.actie === "weg") {
+      await brevo(`/contacts/lists/${(await lijsten())[g].id}/contacts/remove`, "POST", { emails: [String(b.email)] });
+      return uit({ ok: true });
+    }
+    if (b.actie === "test" || b.actie === "verstuur") {
+      const html = String(b.html ?? ""), subject = String(b.onderwerp ?? "").trim().slice(0, 200);
+      if (!subject) return uit({ fout: "Vul eerst een onderwerp in." }, 400);
+      if (html.length < 500 || html.length > 900000 || !html.includes("{{ unsubscribe }}")) return uit({ fout: "De mail is niet volledig." }, 400);
+      const a = await afzender(), l = await lijsten(), test = b.actie === "test";
+      const basis = { sender: { name: "Kunst Veredelt", email: a.email }, replyTo: a.email, subject, htmlContent: html, previewText: String(b.voorproef ?? "").slice(0, 150) || undefined };
+      if (test) {
+        const v = await velden();
+        await brevo("/contacts", "POST", { email: ik.email, attributes: v.voor ? { [v.voor]: ik.naam } : {}, listIds: [], updateEnabled: true });
+        const c = await brevo("/emailCampaigns", "POST", { ...basis, name: "Test van " + ik.naam });
+        try { await brevo(`/emailCampaigns/${c.id}/sendTest`, "POST", { emailTo: [ik.email] }); }
+        finally { await brevo(`/emailCampaigns/${c.id}`, "DELETE").catch(() => 0); }
+        return uit({ ok: true, naar: ik.email });
+      }
+      if (!l[g].aantal) return uit({ fout: "Deze groep heeft nog geen lezers." }, 409);
+      const { data: brief } = await db.from("kv_brieven").update({ verzonden: new Date().toISOString() }).eq("id", String(b.id)).is("verzonden", null).select();
+      if (!brief?.length) return uit({ fout: "Deze nieuwsbrief is al verstuurd of bestaat niet meer." }, 409);
+      let id = 0;
+      try {
+        id = (await brevo("/emailCampaigns", "POST", { ...basis, name: subject, recipients: { listIds: [l[g].id] } })).id;
+        await brevo(`/emailCampaigns/${id}/sendNow`, "POST");
+      } catch (e) {
+        await db.from("kv_brieven").update({ verzonden: null }).eq("id", String(b.id));
+        if (id) await brevo(`/emailCampaigns/${id}`, "DELETE").catch(() => 0);
+        throw e;
+      }
+      await db.from("kv_brieven").update({ campagne: id }).eq("id", String(b.id));
+      return uit({ ok: true, aantal: l[g].aantal });
+    }
+    if (b.actie === "resultaat") {
+      const { data: br } = await db.from("kv_brieven").select("campagne").eq("id", String(b.id)).maybeSingle();
+      if (!br?.campagne) return uit({ fout: "Nog geen resultaat." }, 404);
+      const s = (await brevo(`/emailCampaigns/${br.campagne}?statistics=globalStats`)).statistics?.globalStats ?? {};
+      return uit({ aangekomen: s.delivered ?? 0, geopend: s.uniqueViews ?? 0, geklikt: s.uniqueClicks ?? 0, uitgeschreven: s.unsubscriptions ?? 0 });
+    }
+    return uit({ fout: "Onbekende actie." }, 400);
+  } catch (e) { return uit({ fout: (e as Error).message }, e instanceof Fout ? e.s : 500); }
+});
