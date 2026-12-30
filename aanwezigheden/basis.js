@@ -22,13 +22,14 @@ function dagen(y){if(DV[y])return DV[y];const f={},v={},z=(d,t,s)=>{const k=iso(
  return DV[y]={f,v}}
 const feest=k=>dagen(+k.slice(0,4)).f[k],vakantie=k=>dagen(+k.slice(0,4)).v[k];
 /* ---------- proef: verzonnen mensen, bewaard in deze browser ---------- */
-const PR={sl:'kva-proef-1',lees(){let d;try{d=JSON.parse(localStorage.getItem(PR.sl))}catch{}if(d?.op===nu())return d;return PR.maak()},
+const PR={sl:'kva-proef-2',lees(){let d;try{d=JSON.parse(localStorage.getItem(PR.sl))}catch{}if(d?.op===nu())return d;return PR.maak()},
  schrijf(d){PR.d=d;try{localStorage.setItem(PR.sl,JSON.stringify(d))}catch{}return d},
  maak(){let n=0;const id=()=>'p'+(++n),leden=[],momenten=[],aanwezig=[];
   const zet=(g,l)=>l.split(',').forEach(x=>{const[naam,s]=x.split(':');leden.push({id:id(),naam:naam+' (proef)',groepen:{[g]:s},code:String(n).padStart(32,'0')})});
   zet('DB','Lien:Starters,Tuur:Starters,Noor:Starters,Jef:Starters,Mila:Starters,Kobe:Gevorderden,Fien:Gevorderden,Wannes:Gevorderden,Roos:Gevorderden,Bas:Gevorderden,Hanne:Gevorderden,Stan:Gevorderden');
   zet('MF','Ella:Klarinet,Sam:Klarinet,Lotte:Dwarsfluit,Vic:Trompet,Marie:Trompet,Seppe:Saxofoon,Jade:Saxofoon,Lars:Slagwerk');
   zet('HM',['An','Bert','Carla','Dirk','Els','Frank','Greet','Hugo','Ilse','Johan','Katrien','Luc','Mia','Nico','Olga','Patrick','Rita','Stijn','Tine','Urbain','Veerle','Wim','Yves','Zita','Bram','Celine','Daan','Elise','Gust','Hilde D.','Ines','Joris','Karel','Lies','Marc','Nele','Oscar','Pol','Reinhilde','Sofie D.','Tom','Ward'].map((x,i)=>x+':'+['Klarinet','Dwarsfluit','Trompet','Saxofoon','Hoorn','Trombone','Slagwerk'][i%7]).join(','));
+  for(const[n,g,s]of[['Lien','MF','Slagwerk'],['Kobe','HM','Slagwerk'],['Fien','HM','Dwarsfluit'],['Noor','MF','Klarinet']])leden.find(l=>l.naam===n+' (proef)').groepen[g]=s;
   const v=plus(new Date(),0),dag=(w,k)=>iso(plus(v,((w-v.getDay()+7)%7)+7*k));
   for(const[g,w,u]of[['DB',v.getDay(),'16u30'],['MF',0,'9u'],['HM',0,'10u15']])for(let k=-5;k<7;k++)momenten.push({id:id(),groep:g,dag:dag(w,k),uur:u,soort:'repetitie',titel:'',plaats:'Cultuurfabriek',voor:null,afgelast:k===4});
   for(const g of['DB','HM'])momenten.push({id:id(),groep:g,dag:dag(6,5),uur:'20u',soort:'optreden',titel:'Voorbeeldconcert',plaats:'Evenementenhal',voor:null,afgelast:false});

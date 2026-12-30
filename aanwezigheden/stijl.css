@@ -33,3 +33,4 @@ dialog{border:0;border-radius:18px;padding:24px;width:min(520px,calc(100vw - 24p
 .md .kz{flex:1;min-width:130px}.md .kz[aria-pressed=true]{background:var(--ink);color:#fff}
 .gp{display:inline-block;font-size:14px;font-weight:600;color:#fff;border-radius:99px;padding:2px 11px;margin-bottom:6px}
 @media(prefers-reduced-motion:no-preference){.st{transition:background .12s,color .12s}}
+.gk{flex-wrap:wrap;padding:6px 0}.gk label{display:flex;gap:12px;align-items:center;min-height:44px;flex:0 0 150px;font-weight:600}.gk>input{flex:1 1 180px;width:auto;height:46px;border:1.5px solid var(--rand);border-radius:10px;background:transparent;padding:0 14px}
