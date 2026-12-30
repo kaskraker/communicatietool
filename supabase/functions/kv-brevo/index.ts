@@ -25,6 +25,12 @@ async function lijsten() {
   }
   return m;
 }
+/* Brevo stuurt een test enkel naar iemand die in een lijst staat; deze lijst telt nergens mee als lezers */
+async function testlijst() {
+  for (let o = 0; ; o += 50) { const l = (await brevo(`/contacts/lists?limit=50&offset=${o}`)).lists ?? [], t = l.find((x: { name: string }) => x.name === "KV Test"); if (t) return t.id; if (l.length < 50) break; }
+  const f = ((await brevo("/contacts/folders?limit=50")).folders ?? []).find((x: { name: string }) => x.name === "Kunst Veredelt")?.id;
+  return (await brevo("/contacts/lists", "POST", { name: "KV Test", folderId: f })).id;
+}
 async function ledental(m: Record<string, { id: number; aantal: number }>) {
   const s = new Set<string>();
   await Promise.all(LEDEN.filter((g) => m[g].aantal).map(async (g) => {
@@ -86,9 +92,12 @@ Deno.serve(async (req) => {
       const basis = { sender: { name: "Kunst Veredelt", email: a.email }, replyTo: a.email, subject, htmlContent: html, previewText: String(b.voorproef ?? "").slice(0, 150) || undefined };
       if (test) {
         const v = await velden();
-        await brevo("/contacts", "POST", { email: ik.email, attributes: v.voor ? { [v.voor]: ik.naam } : {}, listIds: [], updateEnabled: true });
+        await brevo("/contacts", "POST", { email: ik.email, attributes: v.voor ? { [v.voor]: ik.naam } : {}, listIds: [await testlijst()], updateEnabled: true });
         const c = await brevo("/emailCampaigns", "POST", { ...basis, name: "Test van " + ik.naam });
-        try { await brevo(`/emailCampaigns/${c.id}/sendTest`, "POST", { emailTo: [ik.email] }); }
+        /* een nieuw contact is soms pas na enkele tellen bekend */
+        try {
+          for (let k = 0; ; k++) try { await brevo(`/emailCampaigns/${c.id}/sendTest`, "POST", { emailTo: [ik.email] }); break; } catch (e) { if (k > 2 || !/non-existent/.test((e as Error).message)) throw e; await new Promise((z) => setTimeout(z, 2500)); }
+        }
         finally { await brevo(`/emailCampaigns/${c.id}`, "DELETE").catch(() => 0); }
         return uit({ ok: true, naar: ik.email });
       }
