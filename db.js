@@ -39,8 +39,8 @@
     kan: false,
     async komt(id) {
       const m = los(await sb.from('kva_momenten').select('id,groepen,voor').eq('kal', id).eq('verborgen', false).maybeSingle()); if (!m) return null;
-      const [l, a] = (await Promise.all([sb.from('kva_leden').select('id,groepen'), sb.from('kva_aanwezig').select('lid,antwoord').eq('moment', m.id)])).map(los);
-      const wie = new Set(l.filter(x => m.groepen.some(g => g in x.groepen) && (!m.voor || m.voor.includes(x.groepen[m.groepen[0]]))).map(x => x.id)), tel = w => a.filter(x => wie.has(x.lid) && x.antwoord === w).length;
+      const [l, a] = (await Promise.all([sb.rpc('kva_namen'), sb.from('kva_aanwezig').select('lid,antwoord').eq('moment', m.id)])).map(los);
+      const wie = new Set(l.filter(x => !x.gestopt && m.groepen.some(g => g in x.groepen) && (!m.voor || (x.groepen[m.groepen[0]] || '').split(', ').some(d => m.voor.includes(d)))).map(x => x.id)), tel = w => a.filter(x => wie.has(x.lid) && x.antwoord === w).length;
       return { leden: wie.size, ja: tel('ja'), nee: tel('nee') };
     },
     async mails() {
