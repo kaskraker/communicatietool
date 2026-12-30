@@ -12,7 +12,7 @@
     async sessie() {
       const { data: { session } } = await sb.auth.getSession(); DB.ik = null;
       if (!session) return 'uit';
-      if (!los(await sb.rpc('kv_aanmelden'))) return 'geen';
+      if (!los(await sb.rpc('kv_aanmelden'))) return los(await sb.rpc('kva_aanmelden')) ? 'dirigent' : 'geen';
       DB.ik = los(await sb.from('kv_team').select('*').eq('user_id', session.user.id).single()); return 'ok';
     },
     in: (email, password) => sb.auth.signInWithPassword({ email, password }),

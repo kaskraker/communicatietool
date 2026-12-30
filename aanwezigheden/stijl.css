@@ -44,3 +44,8 @@ dialog{border:0;border-radius:18px;padding:24px;width:min(520px,calc(100vw - 24p
 /* ingebouwd in de Communicatietool: zelfde kop en marges als de andere tabs */
 .in .pg{max-width:948px;margin:0;padding:34px clamp(18px,4vw,56px) 130px}.in h1{font-size:40px;line-height:1.1}.in .kop{margin-bottom:26px}.in .voet>div{max-width:836px;margin:0;padding-left:clamp(0px,4vw - 18px,38px)}
 @media(max-width:760px){.in h1{font-size:28px}.in .voet>div{padding-left:0}}
+
+/* een dirigent kijkt en vult in, de kalender zelf blijft bij het team */
+.dir [data-no],.dir [data-nr],.dir [data-mom],.dir [data-tab=kal]{display:none}
+.pil[hidden]{display:none}.kopr{display:flex;justify-content:space-between;align-items:center;margin:-10px 0 16px}.kopr b{font-weight:600;font-size:20px}.kopr .btn{margin-right:-12px}
+@media(max-width:560px){.kop h1{font-size:25px}.kop img{height:36px}}
