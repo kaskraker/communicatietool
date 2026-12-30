@@ -1,6 +1,6 @@
 /* Pagina van een muzikant: geen wachtwoord, de persoonlijke link is de sleutel. Meerdere kinderen? Open elke link één keer. */
 const SL=PROEF?'kva-codes-proef':'kva-codes',geldig=c=>/^[0-9a-f]{32}$/.test(c);
-let codes=[],mensen=[],wie=0,tab='start',gewoon=false;
+let CONTACT='info@kunst-veredelt.be',codes=[],mensen=[],wie=0,tab='start',gewoon=false;
 Object.assign(PD,{huis:'M4 11l8-7 8 7v9H4zM10 20v-6h4v6',cal:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',meer:'M5 12h.01M12 12h.01M19 12h.01'});
 async function rpc(n,b){const r=await fetch(`${URL_}/rest/v1/rpc/${n}`,{method:'POST',headers:{apikey:KEY,'content-type':'application/json'},body:JSON.stringify(b)});if(!r.ok)throw new Error(r.status);return r.json()}
 /* de proef maakt dezelfde vorm als de databank: elke activiteit met eventueel een moment (m) en een antwoord (a) */
@@ -30,11 +30,12 @@ const T={
   return kop('Meer',p)+`<div class="meer"><h2>In je eigen kalender</h2><p class="sub">Alles van ${esc(p.naam.split(' ')[0])} komt in de kalender van je gsm. Wijzigt er iets, dan past die zich vanzelf aan.</p><div class="rij">${PROEF?'<span class="sub">Niet in de proefversie.</span>':ios?`<a class="btn pri" href="${web}">Toevoegen</a>`:`<a class="btn pri" target="_blank" rel="noopener" href="https://calendar.google.com/calendar/r?cid=${encodeURIComponent(web)}">Toevoegen aan Google</a>`}${PROEF?'':`<button class="btn" data-kop="${esc(u)}">Link kopiëren</button>`}</div></div>
   <div class="meer"><h2>Op je beginscherm</h2><p class="sub">Dan open je deze pagina als een app.</p><ol class="sub">${/iphone|ipad|ipod/i.test(navigator.userAgent)?'<li>Tik onderaan in Safari op Delen</li><li>Kies "Zet op beginscherm"</li>':'<li>Open het menu van je browser (de drie puntjes)</li><li>Kies "Toevoegen aan startscherm"</li>'}</ol></div>
   <div class="meer"><h2>Nog iemand van je gezin bij KV?</h2><p class="sub">Open één keer zijn of haar link op dit toestel. Daarna wissel je bovenaan.</p></div>
-  <div class="meer"><h2>Vraag of iets gewijzigd?</h2><p class="sub">Een nieuw adres of telefoonnummer, of een andere vraag: laat het ons weten.</p><div class="rij"><a class="btn" href="mailto:info@kunst-veredelt.be">Mail ons</a></div></div><p class="sub">Deze pagina is persoonlijk. Deel de link enkel binnen je gezin.</p>`}};
+  <div class="meer"><h2>Vraag of iets gewijzigd?</h2><p class="sub">Een nieuw adres of telefoonnummer, of een andere vraag: laat het ons weten.</p><div class="rij"><a class="btn" href="mailto:${esc(CONTACT)}">Mail ons</a></div></div><p class="sub">Deze pagina is persoonlijk. Deel de link enkel binnen je gezin.</p>`}};
 function teken(){const el=$('pg'),p=mensen[wie]||mensen[wie=0];$('nav').hidden=!p;
  if(!p)return el.innerHTML=kop('Mijn KV')+`<p style="margin-bottom:14px">Open deze pagina via je persoonlijke link. Je kreeg die van Kunst Veredelt.</p><p class="sub">Heb je geen link of werkt hij niet meer? Vraag er een aan je dirigent.</p>${PROEF?'<p style="margin-top:20px"><a class="btn pri" style="text-decoration:none" href="?proef#'+PR.lees().leden[0].code+'">Kijk als Lien</a></p>':''}`;
  el.innerHTML=T[tab](p);const n=mensen.reduce((s,m)=>s+open_(m),0);$('nav').style.setProperty('--i',['start','agenda','meer'].indexOf(tab));$('nav').innerHTML=[['start','huis','Start'],['agenda','cal','Agenda'],['meer','meer','Meer']].map(([k,i,t])=>`<button data-t="${k}" ${k===tab?'aria-current="page"':''}>${I(i)}${t}${k==='start'&&n?`<i>${n}</i>`:''}</button>`).join('')}
 async function start(){if(PROEF)$('proef').hidden=false;lees();if(!mensen.length)$('pg').innerHTML='<p class="sub">Laden…</p>';
+ if(!PROEF)rpc('kv_openbaar',{}).then(x=>{if(x?.contact)CONTACT=x.contact;if(tab==='meer'&&mensen.length)teken()},()=>{});
  try{const r=await Promise.all(codes.map(async c=>{const p=await haal(c);return p&&{...p,agenda:p.agenda||[],code:c}}));mensen=r.filter(Boolean);codes=mensen.map(p=>p.code);bewaar();teken()}
  catch{if(mensen.length)return toast('Geen verbinding. Je ziet de vorige gegevens.');$('pg').innerHTML='<h1>Geen verbinding</h1><p style="margin:14px 0 20px">Kijk je internet na en probeer opnieuw.</p><button class="btn pri" onclick="start()">Opnieuw proberen</button>'}}
 document.addEventListener('change',e=>{if(e.target.id==='gw'){gewoon=e.target.checked;teken();$('gw').focus()}});

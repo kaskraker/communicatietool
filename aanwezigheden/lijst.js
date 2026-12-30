@@ -1,17 +1,18 @@
 /* Voor wie leidt. Optredens en evenementen staan voorop: daar vragen we een duidelijke ja of nee.
    Bij repetities is iedereen er, tenzij afgemeld. */
-const DOEL={HM:35};let g='DB',tab='op',X={leden:[],momenten:[],aanwezig:[]},mi='',vuil=new Map(),bezig=false;
+let DOEL={HM:35};let g='DB',tab='op',X={leden:[],momenten:[],aanwezig:[]},mi='',vuil=new Map(),bezig=false;
 const LEDEN=new URL('../leden/',location.href.split(/[?#]/)[0]).href+(PROEF?'?proef':'');
 /* ingebouwd in de Communicatietool: dan geeft die de kop en de terugknop */
 const APP=(()=>{try{return parent!==window&&parent.KVP||null}catch{return null}})();if(APP){document.body.classList.add('in');APP.hoog();$('dlg').addEventListener('close',()=>APP.balk(true))}
 const los=({data,error})=>{if(error)throw error;return data};let sb=null,DIR=null;const ORK={...G};/* alle orkesten, ook als een dirigent er maar één ziet */
 /* de kalender (kv_data) is de enige bron; een databankregel zet er vanzelf een moment van klaar */
 const naarKal=r=>{const o={};const z=(k,v)=>{if(v!==undefined)o[k]=v};z('t',r.titel||(r.soort==='repetitie'?'Repetitie '+(r.voor||[G[r.groepen?.[0]]?.[0]||'']).join(' en ').toLowerCase():undefined));z('d',r.dag);z('h',r.uur);z('p',r.plaats);z('g',r.groepen);z('af',r.afgelast);z('tg',r.tegen===null?'':r.tegen);z('vo',r.voor===null?[]:r.voor);z('so',r.soort&&{repetitie:'r',optreden:'o',evenement:'v'}[r.soort]);return o};
+const doel_=async()=>{try{const{data}=await sb.from('kv_instelling').select('inhoud').eq('id',1).single();if(data?.inhoud?.doel)DOEL=data.inhoud.doel}catch{}};
 const L={
  async kalpas(id,f){const x=los(await sb.from('kv_data').select('inhoud,bijgewerkt').eq('id',id).single());if(!los(await sb.from('kv_data').update({inhoud:f(x.inhoud)}).eq('id',id).eq('bijgewerkt',x.bijgewerkt).select('id')).length)throw new Error('intussen gewijzigd')},
  /* vraag wie komt bij iets dat al in de kalender staat */
  async vraag(id,r){if(PROEF){const d=PR.lees();d.kal=d.kal.filter(k=>k.id!==id);PR.schrijf(d);return L.nieuw('momenten',[r])}await L.kalpas(id,i=>({...i,...naarKal(r),so:i.so||'o',g:[...r.groepen,...(i.g?.includes('F')?['F']:[])],aw:true}))},
- async start(){if(PROEF)return'ok';sb=supabase.createClient(URL_,KEY,{auth:{storageKey:'kv-nieuwsbrief'}});const{data:{session}}=await sb.auth.getSession();if(!session)return'uit';if(!los(await sb.rpc('kv_aanmelden'))){/* een dirigent: enkel zijn eigen orkesten, zonder de kalender te kunnen wijzigen */DIR=los(await sb.rpc('kva_aanmelden'));if(!DIR)return'geen';for(const k of Object.keys(G))if(!DIR.orkesten.includes(k))delete G[k];g=DIR.orkesten[0];document.body.classList.add('dir');return'ok'}const ik=los(await sb.from('kv_team').select('groepen').eq('user_id',session.user.id).single());g=ik.groepen?.find(x=>x in G)||g;return'ok'},
+ async start(){if(PROEF)return'ok';sb=supabase.createClient(URL_,KEY,{auth:{storageKey:'kv-nieuwsbrief'}});const{data:{session}}=await sb.auth.getSession();if(!session)return'uit';if(!los(await sb.rpc('kv_aanmelden'))){/* een dirigent: enkel zijn eigen orkesten, zonder de kalender te kunnen wijzigen */DIR=los(await sb.rpc('kva_aanmelden'));if(!DIR)return'geen';for(const k of Object.keys(G))if(!DIR.orkesten.includes(k))delete G[k];g=DIR.orkesten[0];document.body.classList.add('dir');await doel_();return'ok'}await doel_();const ik=los(await sb.from('kv_team').select('groepen').eq('user_id',session.user.id).single());g=ik.groepen?.find(x=>x in G)||g;return'ok'},
  async alles(q){const o=[];for(let i=0;;i+=1000){const r=los(await q().range(i,i+999));o.push(...r);if(r.length<1000)return o}},
  async laad(){if(PROEF){const d=PR.lees();return{leden:d.leden,momenten:d.momenten,aanwezig:d.aanwezig,kal:d.kal.filter(k=>k.g.includes(g))}}
   const van=iso(plus(new Date(),-370)),[leden,momenten,kal]=await Promise.all([sb.rpc('kva_namen').then(los),L.alles(()=>sb.from('kva_momenten').select('*').eq('verborgen',false).gte('dag',van).order('dag').order('id')),DIR?[]:sb.from('kv_data').select('id,inhoud').then(los)]);
