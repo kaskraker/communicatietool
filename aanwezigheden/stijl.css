@@ -40,3 +40,7 @@ dialog{border:0;border-radius:18px;padding:24px;width:min(520px,calc(100vw - 24p
 .ov small{display:block;font-weight:400;color:var(--soft);font-size:15px}.pp{display:grid;grid-template-columns:1fr 88px 92px;gap:8px;min-height:44px;align-items:center;border-top:1px solid var(--hair)}.pp b{font-weight:600}.pp span{text-align:right}.pp.kopje{border:0;min-height:30px;color:var(--soft);font-size:15px}
 .vrg{border:1.5px solid var(--rand);border-radius:16px;padding:18px;margin-top:14px}.vrg.open{border:2.5px solid var(--ink)}.vrg h3{font-size:21px;line-height:1.25;margin-bottom:4px}.vrg .rij{margin-top:14px}.vrg .kz{flex:1;min-width:118px;padding:0 12px}.vrg .kz[aria-pressed=true]{background:var(--ink);color:#fff}.af h3,.af b{text-decoration:line-through;color:var(--soft)}
 .rp{display:flex;align-items:center;gap:12px;min-height:66px;padding:9px 0;border-top:1px solid var(--hair)}.rp>span{flex:1}.rp b{display:block;font-weight:600}.rp small{font-size:15px;color:var(--soft)}.rp small.nee{color:var(--nee);font-weight:600}.rp .gp{margin-bottom:3px}.rp .btn{min-height:44px;padding:0 16px;font-size:16px}
+
+/* ingebouwd in de Communicatietool: zelfde kop en marges als de andere tabs */
+.in .pg{max-width:948px;margin:0;padding:34px clamp(18px,4vw,56px) 130px}.in h1{font-size:40px;line-height:1.1}.in .kop{margin-bottom:26px}.in .voet>div{max-width:836px;margin:0;padding-left:clamp(0px,4vw - 18px,38px)}
+@media(max-width:760px){.in h1{font-size:28px}.in .voet>div{padding-left:0}}

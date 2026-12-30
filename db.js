@@ -48,7 +48,6 @@
     },
     /* nieuwsbrieven van voor deze app, met hun oorspronkelijke opmaak */
     async oud(id) { return los(await sb.from('kv_archief').select('html').eq('id', id).single()).html },
-    async oudBij(b) { for (let i = 0; i < b.length; i += 5) los(await sb.from('kv_archief').upsert(b.slice(i, i + 5))) },
     /* tijdelijke links: de fotobibliotheek is niet openbaar */
     async links(f) {
       if (!f.length) return [];
