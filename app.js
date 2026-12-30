@@ -422,6 +422,8 @@ function uitleg(k,el,id){const l=cur(),p=$('pop'),kn=id&&ev(id)?`<button class="
   voet:['Dit staat onder elke nieuwsbrief','<p>Het adres en de link om uit te schrijven horen in elke mail. Je hoeft hier niets aan te doen.</p>']}[k];
  p.innerHTML=`<div class="uitl"><h3>${h}</h3>${x}</div>`;p.hidden=false;const r=el.getBoundingClientRect(),o=r.bottom+10+p.offsetHeight>innerHeight-8?r.top-p.offsetHeight-10:r.bottom+10;
  p.style.left=Math.max(8,Math.min(innerWidth-p.offsetWidth-8,r.left+r.width/2-p.offsetWidth/2))+'px';p.style.top=Math.max(8,o)+'px';uitY=$('cv').scrollTop}
+/* het snelle keuzevenster hoort bij één rij: sluit het zodra je wegscrolt */
+{let y0=0;new MutationObserver(()=>{y0=scrollY}).observe($('pop'),{attributes:true,attributeFilter:['hidden']});addEventListener('scroll',()=>{if(!$('pop').hidden&&$('pop').querySelector('.snel')&&Math.abs(scrollY-y0)>60)$('pop').hidden=true},{passive:true})}
 $('cv').addEventListener('scroll',()=>{if(!$('pop').hidden&&$('pop').querySelector('.uitl')&&Math.abs($('cv').scrollTop-uitY)>30)$('pop').hidden=true});
 document.addEventListener('click',q=>{const t=q.target,b=t.closest('button'),d=b?.dataset||{},l=S&&cur();
  if(!t.closest('#pop')&&!('plus'in d))$('pop').hidden=true;
@@ -535,5 +537,3 @@ document.addEventListener('visibilitychange',async()=>{if(document.visibilitySta
 start();
 
 }
-/* het snelle keuzevenster hoort bij één rij: sluit het zodra je wegscrolt */
-{let y0=0;new MutationObserver(()=>{y0=scrollY}).observe($('pop'),{attributes:true,attributeFilter:['hidden']});addEventListener('scroll',()=>{if(!$('pop').hidden&&$('pop').querySelector('.snel')&&Math.abs(scrollY-y0)>60)$('pop').hidden=true},{passive:true})}
