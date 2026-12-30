@@ -1,0 +1,21 @@
+/* pagina van een muzikant */
+.pg{max-width:640px;padding:max(22px,calc(env(safe-area-inset-top) + 12px)) 18px calc(130px + env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:24px}.top img{height:40px}.top h1{font-size:28px}
+.wie{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -18px 24px;padding:0 18px}.wie button{flex:none;min-height:46px;padding:0 18px;border-radius:99px;border:1.5px solid var(--rand);font-weight:600;display:flex;align-items:center;gap:8px}.wie button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}.wie i{background:#BA0C2F;color:#fff;font-style:normal;border-radius:99px;min-width:22px;height:22px;font-size:14px;line-height:22px;text-align:center}
+/* aftellen: het ene grote gebaar van deze pagina */
+.aft{background:var(--k);color:#fff;border-radius:24px;padding:24px 24px 22px;margin-bottom:34px}.aft .n{display:flex;align-items:flex-end;gap:12px}.aft .n b{font:400 92px/.95 Lulo,"Arial Black",sans-serif;letter-spacing:-.135em;padding-right:.1em}.aft .n span{font-weight:600;font-size:20px;line-height:1.2;padding-bottom:6px}.aft h2{font-size:26px;line-height:1.2;margin-top:16px}.aft p{margin-top:3px;opacity:.92}.aft .btn{margin-top:18px;border-color:#fff;color:#fff;text-decoration:none}
+.weg{list-style:none;margin:18px 0 0;padding:14px 0 0;border-top:1px solid #ffffff59}.weg li{display:grid;grid-template-columns:74px 1fr;gap:10px;padding:4px 0}.weg li>b{font-weight:600}
+h2.k{font-size:22px;margin:0 0 12px}section{margin-bottom:38px}
+.vrg:first-of-type{margin-top:0}
+.it{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:4px 14px;border-top:1px solid var(--hair);padding:14px 0;align-items:start}.it .dt{text-align:left;line-height:1.1}.it .dt b{display:block;font-size:25px;font-weight:600}.it .dt small{font-size:15px;color:var(--soft)}
+.it h3{font-size:18px;line-height:1.3}.it p{color:var(--soft);font-size:16px}.it p a{color:var(--ink)}.it .btn{min-height:42px;padding:0 15px;font-size:16px}.it .gp{margin:4px 5px 0 0}.it.af h3{text-decoration:line-through;color:var(--soft)}.it .nee{color:var(--nee);font-weight:600}.it.gew h3{font-weight:400;font-size:17px}
+.mnd{font:400 19px/1.2 Lulo,"Arial Black",sans-serif;text-transform:uppercase;letter-spacing:-.135em;word-spacing:.16em;margin:34px 0 12px}.mnd:first-of-type{margin-top:0}
+.meer{border-top:1px solid var(--hair);padding:20px 0 24px}.meer h2{margin-bottom:4px}.meer .rij{margin-top:14px}.meer a.btn{text-decoration:none}.meer ol{margin:10px 0 0;padding-left:22px}
+/* zelfde balk als in de Communicatietool */
+.blk_{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(calc(100% - 32px),330px);height:64px;padding:5px;display:grid;grid-template-columns:repeat(3,1fr);border-radius:99px;z-index:5;background:#FCFAF7c9;-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);box-shadow:inset 0 0 0 1px #ffffff8c,0 0 0 .5px #2727271f,0 2px 6px #27272714,0 14px 34px #27272733}
+.blk_[hidden]{display:none}.blk_::before{content:"";position:absolute;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/3);border-radius:99px;background:#27272717;transform:translateX(calc(var(--i,0)*100%));transition:transform .5s cubic-bezier(.34,1.4,.64,1)}
+.blk_ button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12.5px;font-weight:600;color:#67615A;line-height:1.1;-webkit-tap-highlight-color:transparent}.blk_ button[aria-current=page]{color:var(--ink)}.blk_ .i{width:24px;height:24px;stroke-width:1.8}.blk_ [aria-current=page] .i{stroke-width:2.4}
+.blk_ i{position:absolute;top:4px;left:calc(50% + 6px);background:#BA0C2F;color:#fff;font-style:normal;border-radius:99px;min-width:18px;height:18px;font-size:12px;line-height:18px;text-align:center}
+#toast{bottom:calc(94px + env(safe-area-inset-bottom))}
+@media(prefers-reduced-motion:reduce){.blk_::before{transition:none}}
+@media(max-width:420px){.it{grid-template-columns:46px minmax(0,1fr)}.it>.btn{grid-column:2;justify-self:start;margin-top:8px}.aft .n b{font-size:78px}}
