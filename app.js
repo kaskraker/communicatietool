@@ -301,7 +301,7 @@ const mensen=t=>t.split(/\n+/).map(r=>{const m=r.match(/[^\s<>,;"'()]+@[^\s<>,;"
 async function brevo(vers){if(!BR||vers)try{BR=await DB.functie('kv-brevo',{actie:'status'})}catch(e){BR={fout:e.message}}return BR}
 const lnaam=g=>g==='F'?'de fans':g==='HM'?'de harmonie':g==='DB'?'de drumband':'de Muziekfabriek';
 /* ---------- één ledenlijst: elke persoon staat er één keer in, met per orkest een instrument, deelgroep of rol ---------- */
-const INSTR='Dwarsfluit,Hobo,Fagot,Klarinet,Basklarinet,Saxofoon,Hoorn,Trompet,Bugel,Trombone,Euphonium,Tuba,Slagwerk'.split(','),FABR=['Cello','Gitaar','Piano']/* enkel bij de Muziekfabriek */,DEEL=['Starters','Gevorderden'];
+const INSTR='Dwarsfluit,Hobo,Fagot,Klarinet,Basklarinet,Saxofoon,Hoorn,Trompet,Trombone,Euphonium,Tuba,Slagwerk'.split(','),FABR=['Cello','Gitaar','Piano']/* enkel bij de Muziekfabriek */,DEEL=['Starters','Gevorderden'];
 const watis=g=>g==='DB'?'Deelgroep':'Instrument',dl=s=>(s||'').split(', ');/* wie bij starters én gevorderden speelt: "Starters, Gevorderden" */
 let ML=null,MB=null,MBF='',TG=[],GSO=false;const actief=()=>ML.filter(l=>!l.gestopt);/* ML: personen, MB: adressen in de mailgroepen */
 const keuzes=g=>{if(g==='DB')return DEEL;const v=g==='MF'?[...INSTR.slice(0,-1),...FABR,INSTR.at(-1)]:INSTR;return[...v,...[...new Set((ML||[]).map(l=>l.groepen[g]).filter(s=>s&&!v.includes(s)))].sort()]};
