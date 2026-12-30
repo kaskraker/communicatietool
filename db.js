@@ -17,7 +17,7 @@
     },
     in: (email, password) => sb.auth.signInWithPassword({ email, password }),
     nieuw: (email, password) => sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } }),
-    async profiel(naam, groep) { const r = los(await sb.from('kv_team').update({ naam, groep }).eq('user_id', DB.ik.user_id).select('naam,groep')); if (!r.length) throw new Error('niet bewaard'); namen[DB.ik.user_id] = naam },
+    async profiel(naam, groepen) { const r = los(await sb.from('kv_team').update({ naam, groepen, groep: groepen.length === 1 ? groepen[0] : 'A' }).eq('user_id', DB.ik.user_id).select('naam,groep')); if (!r.length) throw new Error('niet bewaard'); namen[DB.ik.user_id] = naam },
     vergeten: email => sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }),
     wachtwoord: password => sb.auth.updateUser({ password }),
     async uit() { await sb.auth.signOut(); location.reload() },
