@@ -96,7 +96,7 @@ const sjb=g=>S.L.find(l=>l.id==='sj-'+g)||SJ(g);
 const sjablonen=()=>box(`<h2>Sjablonen</h2><p class="sub">Zo begint elke nieuwe nieuwsbrief.</p><div class="sjl">${Object.keys(GL).map(g=>{const l=sjb(g),a=l.b.find(b=>b.k==='tekst')?.t.trim().split('\n')[0]||'';return`<button data-sj="${g}">${wie(l)}<span>${esc(a)}</span>${I('pen')}</button>`}).join('')}</div>`);
 /* ---------- profiel ---------- */
 const init=n=>n.trim().split(/\s+/).map(x=>x[0]).slice(0,2).join('').toUpperCase();
-const wieben=()=>{const k=DB.ik;$('wie').innerHTML=`<button data-prof aria-label="Profiel van ${esc(k.naam)}"><i style="background:${kleur(k.groep)}">${esc(init(k.naam))}</i><span><b>${esc(k.naam)}</b><small>Profiel</small></span></button>`};
+const wieben=()=>{const k=DB.ik;$('wie').innerHTML=`<button data-prof aria-label="Profiel van ${esc(k.naam)}"><i style="background:${kleur(k.groep)}">${esc(init(k.naam))}</i><span><b>${esc(k.naam)}</b><small>Profiel</small></span><span class="kt_">Ik</span></button>`};
 const kop_=(naam,g)=>`<i class="av" style="background:${kleur(g)}">${esc(init(naam||'?'))}</i>`;
 /* keuze van een groep als gekleurde labels, met echte keuzerondjes eronder */
 const gkies=(n,g)=>`<div class="gks">${Object.entries(GL).map(([k,v])=>`<label style="--c:${kleur(k)}"><input type="radio" name="${n}" value="${k}" ${k===g?'checked':''}><span>${v[0]}</span></label>`).join('')}</div>`;
@@ -240,12 +240,12 @@ const name=()=>{const l=cur();$('nm').innerHTML=`${l.sj?'Sjabloon '+GL[l.g][0]:e
 /* aanwezigheden: dezelfde pagina als /aanwezigheden/, ingebouwd. Ze meldt hier op welk scherm ze staat, zodat terugswipen ook daar werkt */
 let AW={tab:'op',mi:''},AWK='',AIN=false;
 const KVF=()=>$('aan').querySelector('iframe')?.contentWindow?.KVA;
-const ahoog=()=>{const f=$('aan').querySelector('iframe');if(f&&S?.v==='aan')f.style.height=Math.max(300,innerHeight-$('aan').getBoundingClientRect().top-scrollY)+'px'};addEventListener('resize',ahoog);
-window.KVP={leden(){S.v='lez';all();scrollTo(0,0)},begin:()=>({...AW,kal:AWK}),plek(x){AW=x;AWK='';if(S?.v==='aan')spoor()}};
+const ahoog=()=>{const f=$('aan').querySelector('iframe');if(f&&S?.v==='aan'){const t=$('side').getBoundingClientRect(),gsm=getComputedStyle($('side')).position==='fixed';/* de tabbalk ligt over het venster: laat er onderaan plaats voor */f.contentDocument?.documentElement?.style.setProperty('--tab',gsm?'calc(76px + '+Math.max(0,innerHeight-t.bottom-12)+'px)':'0px');f.style.height=Math.max(300,innerHeight-$('aan').getBoundingClientRect().top-scrollY)+'px'}};addEventListener('resize',ahoog);
+window.KVP={hoog:ahoog,balk(aan){$('side').classList.toggle('weg',!aan)},leden(){S.v='lez';all();scrollTo(0,0)},begin:()=>({...AW,kal:AWK}),plek(x){AW=x;AWK='';if(S?.v==='aan')spoor()}};
 function aanw(){const el=$('aan');if(!el.firstChild)el.innerHTML='<iframe src="aanwezigheden/" title="Aanwezigheden"></iframe>';else if(!AIN){const k=KVF();if(k)AWK?k.kal(AWK):k.vers()}AIN=true;scrollTo(0,0);ahoog()}
 function all(){queueMicrotask(spoor);
  zit();
- const l=cur();$('edit').hidden=!l;$('home').hidden=S.v!=='home';$('lez').hidden=S.v!=='lez';$('aan').hidden=S.v!=='aan';$('cal').hidden=S.v!=='cal';for(const v of['home','cal','aan','lez'])S.v===v?$('n-'+v).setAttribute('aria-current','page'):$('n-'+v).removeAttribute('aria-current');
+ const l=cur();$('edit').hidden=!l;$('home').hidden=S.v!=='home';$('lez').hidden=S.v!=='lez';$('aan').hidden=S.v!=='aan';$('cal').hidden=S.v!=='cal';for(const v of['home','cal','aan','lez'])S.v===v?$('n-'+v).setAttribute('aria-current','page'):$('n-'+v).removeAttribute('aria-current');$('side').style.setProperty('--i',['home','cal','aan','lez'].indexOf(S.v));
  if(l){canvas();insp()}else S.v==='home'?home():S.v==='lez'?lezers():S.v==='aan'?aanw():cal();if(S.v!=='aan')AIN=false;save()}
 const re=()=>{canvas();insp();mark()};
 function pick(i){if(sel===i)return;sel=i;document.querySelectorAll('#cv [data-w]').forEach(w=>w.classList.toggle('sel',+w.dataset.w===i));insp()}
@@ -582,7 +582,7 @@ document.addEventListener('change',q=>{if(q.target.closest('#lpf,#lzf'))return;c
  else if(t.id==='up'&&t.files[0])fotosBij([...t.files],b)});
 $('qf').addEventListener('submit',q=>{q.preventDefault();const p=parse($('qi').value);if(!p)return form(null,{});if(!p.t)return form(null,p);const k=raad(p.t),e={id:'n'+Date.now(),e:'',p:'',n:'',s:'z',g:[...QG,...(k==='o'?['F']:[])],...p,so:k,nb:k!=='i',aw:k==='r'};stempel(e);S.ev.push(e);S.k='lijst';$('qi').value='';hint();cal();save();toast(`Toegevoegd als ${SO[k].toLowerCase()}. Klik erop om uur, plaats of soort aan te vullen`);$('kr-'+e.id)?.scrollIntoView({block:'center'})});
 document.addEventListener('keydown',q=>{if((q.ctrlKey||q.metaKey)&&q.key==='z'&&!q.target.closest('[contenteditable],input')&&S.open){q.preventDefault();undo()}if(q.key==='Escape'&&!$('dlg').open){if(!$('pop').hidden)$('pop').hidden=true;else if(sel>=0){document.activeElement?.blur();pick(-1)}}});
-$('n-home').innerHTML=I('mail')+'Nieuwsbrieven';$('n-cal').innerHTML=I('cal')+'Kalender';$('n-aan').innerHTML=I('aan')+'Aanwezigheden';$('n-lez').innerHTML=I('lez')+'Leden';$('sjk').innerHTML=I('sj')+'Sjablonen';$('new').innerHTML=I('plus')+'Nieuwe nieuwsbrief';for(const[i,n]of[['back','back'],['undo','undo'],['p-pc','pc'],['p-gsm','gsm']])$(i).innerHTML=I(n);
+$('n-home').innerHTML=I('mail')+'<span class="lt_">Nieuwsbrieven</span><span class="kt_">Brieven</span>';$('n-cal').innerHTML=I('cal')+'Kalender';$('n-aan').innerHTML=I('aan')+'<span class="lt_">Aanwezigheden</span><span class="kt_">Aanwezig</span>';$('n-lez').innerHTML=I('lez')+'Leden';$('sjk').innerHTML=I('sj')+'Sjablonen';$('new').innerHTML=I('plus')+'Nieuwe nieuwsbrief';for(const[i,n]of[['back','back'],['undo','undo'],['p-pc','pc'],['p-gsm','gsm']])$(i).innerHTML=I(n);
 /* ---------- de echte mail: tabellen, stijlen in de regel zelf, koppen als afbeelding ---------- */
 const blobVan=(c,t='image/png')=>new Promise(r=>c.toBlob(r,t,.84));
 const beeldVan=u=>new Promise((ok,nee)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>ok(i);i.onerror=()=>nee(new Error('Een foto kon niet geladen worden. Herlaad de pagina en probeer opnieuw.'));i.src=u});
