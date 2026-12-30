@@ -28,11 +28,20 @@
       throw new Error(m);
     },
     async laad() {
-      const [d, b, w, f, t, a] = (await Promise.all([sb.from('kv_data').select('id,inhoud,bijgewerkt'), sb.from('kv_brieven').select('id,inhoud,bijgewerkt,verzonden,gepland,door').order('bijgewerkt', { ascending: false }), sb.from('kv_web').select('*').order('d'), sb.from('kv_fotos').select('*').order('sinds'), sb.from('kv_team').select('user_id,naam'), sb.from('kv_archief').select('id,datum,titel,groep,door').order('datum', { ascending: false })])).map(los);
+      const [d, b, w, f, t, a] = (await Promise.all([sb.from('kv_data').select('id,inhoud,bijgewerkt,door'), sb.from('kv_brieven').select('id,inhoud,bijgewerkt,verzonden,gepland,door').order('bijgewerkt', { ascending: false }), sb.from('kv_web').select('*').order('d'), sb.from('kv_fotos').select('*').order('sinds'), sb.from('kv_team').select('user_id,naam'), sb.from('kv_archief').select('id,datum,titel,groep,door').order('datum', { ascending: false })])).map(los);
+      DB.kan = !(await sb.from('kva_momenten').select('kal').limit(1)).error;
       bekend.clear(); namen = Object.fromEntries(t.map(x => [x.user_id, x.naam]));
-      const ev = d.map(r => { const o = { ...r.inhoud, id: r.id }; bekend.set('kv_data:' + r.id, { j: kap(o), s: r.bijgewerkt }); return o });
+      const ev = d.map(r => { const o = { ...r.inhoud, id: r.id, by: namen[r.door] || '', at: r.bijgewerkt }; bekend.set('kv_data:' + r.id, { j: kap(o), s: r.bijgewerkt }); return o });
       const L = b.map(r => { const o = { ...r.inhoud, id: r.id, ...stand(r), by: namen[r.door] || '', at: r.bijgewerkt }; bekend.set('kv_brieven:' + r.id, { j: kap(o), s: r.bijgewerkt }); return o });
       return { ev, L, web: w, fotos: await DB.links(f), oud: a.map(x => ({ id: x.id, t: x.titel, g: x.groep, by: x.door, verz: x.datum })) };
+    },
+    /* kan = de kalender stuurt ook de aanwezigheden aan */
+    kan: false,
+    async komt(id) {
+      const m = los(await sb.from('kva_momenten').select('id,groepen,voor').eq('kal', id).eq('verborgen', false).maybeSingle()); if (!m) return null;
+      const [l, a] = (await Promise.all([sb.from('kva_leden').select('id,groepen'), sb.from('kva_aanwezig').select('lid,antwoord').eq('moment', m.id)])).map(los);
+      const wie = new Set(l.filter(x => m.groepen.some(g => g in x.groepen) && (!m.voor || m.voor.includes(x.groepen[m.groepen[0]]))).map(x => x.id)), tel = w => a.filter(x => wie.has(x.lid) && x.antwoord === w).length;
+      return { leden: wie.size, ja: tel('ja'), nee: tel('nee') };
     },
     async mails() {
       return los(await sb.from('kv_brieven').select('id,g:inhoud->>g,verzonden,gepland,door').or('verzonden.not.is.null,gepland.not.is.null')).map(r => ({ id: r.id, g: r.g, by: namen[r.door] || '', ...stand(r) }));
