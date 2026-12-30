@@ -3,9 +3,9 @@ const SBU='https://zgwpvryzfibbzrxyhfee.supabase.co',FN=SBU+'/functions/v1/kv-in
 const G={HM:['Harmonie','#651D32'],DB:['Drumband','#BA0C2F'],MF:['Muziekfabriek','#0076A8']};
 const INS='Dwarsfluit,Hobo,Fagot,Klarinet,Basklarinet,Altsax,Tenorsax,Baritonsax,Hoorn,Trompet,Trombone,Euphonium,Tuba,Slagwerk'.split(','),FAB=['Cello','Gitaar','Piano'];
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),pg=$('pg'),logo=pg.innerHTML;
-const kind=d=>{if(!/^\d{4}-/.test(d))return false;const g=new Date(d),n=new Date();return g>new Date(n.getFullYear()-18,n.getMonth(),n.getDate())};
+const kind=d=>{if(!/^\d{4}-/.test(d))return false;const g=new Date(d+'T00:00'),n=new Date();return g>new Date(n.getFullYear()-18,n.getMonth(),n.getDate())};
 const veld=(id,t,x='',v='')=>`<label class="fd">${t}<input id="${id}" value="${esc(v)}" ${x}></label>`;
-function form(o={}){const nu=new Date().toISOString().slice(0,10);
+function form(o={}){const nu=new Date().toLocaleDateString('sv-SE');
  pg.innerHTML=logo+`<h1 tabindex="-1">Inschrijven</h1><form id="f" novalidate>
  ${veld('naam','Voornaam en naam van het lid','maxlength="80" autocomplete="off"')}${veld('geb','Geboortedatum',`type="date" min="1900-01-01" max="${nu}"`)}
  <fieldset class="ch"><legend class="fd" style="margin-bottom:6px">Speelt bij</legend>${Object.entries(G).map(([k,v])=>`<label style="--k:${v[1]}"><input type="checkbox" name="g" value="${k}"><span>${v[0]}</span></label>`).join('')}</fieldset><div id="ins"></div>

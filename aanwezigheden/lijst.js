@@ -36,7 +36,7 @@ const tel=(m,w)=>mensen(m).filter(l=>stand(m,l)===w).length,z=(n,a,b)=>n===1?'1 
 const veilig=async f=>{if(bezig)return false;bezig=true;try{await f();return true}catch(e){console.error(e);toast('Niet bewaard. Kijk je verbinding na en probeer opnieuw.');return false}finally{bezig=false}};
 async function vers(){X=await L.laad();teken()}
 function kies(){const m=reps().filter(x=>!x.afgelast),t=nu();return(m.find(x=>x.dag===t)||m.find(x=>x.dag>t)||m.at(-1))?.id||''}
-window.KVA={nu:()=>({tab,mi:tab==='op'?mi:''}),vers:()=>{if(!vuil.size&&!$('dlg').open)laad()},
+window.KVA={vuil:()=>!!vuil.size,nu:()=>({tab,mi:tab==='op'?mi:''}),vers:()=>{if(!vuil.size&&!$('dlg').open)laad()},
  ga(a){if(!weg())return false;vuil.clear();if($('dlg').open)$('dlg').close();tab=a.tab||'op';mi=a.mi||'';if(tab==='rep')mi='';teken();scrollTo(0,0)},
  async kal(h){await laad();const m=X.momenten.find(x=>x.kal===h);if(!m)return;if(!m.groepen.includes(g)){g=m.groepen[0];await laad()}tab=vraagt(m)?'op':'rep';mi=m.id;teken();scrollTo(0,0)}};
 function teken(){const el=$('pg');$('voet').hidden=true;

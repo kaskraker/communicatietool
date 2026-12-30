@@ -86,8 +86,10 @@
         for (const o of rij) { nu.add(t + ':' + o.id); if (!o.verz && !o.plan && bekend.get(t + ':' + o.id)?.j !== kap(o)) werk.push([t, o.id, kap(o)]) }
         for (const k of bekend.keys()) if (k.startsWith(t + ':') && !nu.has(k)) werk.push([t, k.slice(t.length + 1), null]);
       }
+      let nu_ = '';
       try {
         for (const [t, id, j] of werk) {
+          nu_ = id;
           const k = t + ':' + id, b = bekend.get(k);
           if (j === null) { los(await sb.from(t).delete().eq('id', id)); bekend.delete(k); continue }
           const r = b ? los(await sb.from(t).update({ inhoud: JSON.parse(j) }).eq('id', id).eq('bijgewerkt', b.s).select('bijgewerkt'))
@@ -97,7 +99,7 @@
         }
         DB.bezig = false; if (werk.length) DB.kanaal?.send({ type: 'broadcast', event: 'bewaard', payload: {} }); if (DB.wacht) DB.schrijf(); else DB.status('Bewaard');
       } catch (e) {
-        DB.bezig = false; if (e?.code === '23505') return DB.botsing();
+        DB.bezig = false; /* twee mensen kregen tegelijk hetzelfde nieuwe evenement van de website: gewoon herladen */ if (e?.code === '23505') return DB.botsing(/^w\d+$/.test(nu_));
         DB.wacht ??= { ev, L }; DB.status('Niet bewaard, we proberen opnieuw'); DB.timer = setTimeout(DB.schrijf, 6000);
       }
     }

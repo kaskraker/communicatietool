@@ -58,6 +58,9 @@ Deno.serve(async (req) => {
     if (!Deno.env.get("BREVO_API_KEY")) return uit({ gekoppeld: false });
     const b = await req.json().catch(() => ({})), g = String(b.groep ?? "");
     if (b.actie !== "status" && b.actie !== "resultaat" && b.actie !== "cijfers" && b.actie !== "los" && !NAAM[g] && !(g === "A" && ["test", "verstuur", "plan"].includes(b.actie))) return uit({ fout: "Onbekende groep." }, 400);
+    /* namen en adressen zien of wijzigen is een apart recht, net als nieuwsbrieven versturen */
+    if (["lezers", "toevoegen", "weg"].includes(b.actie) && !ik.beheer && !ik.leden) return uit({ fout: "Je hebt geen toegang tot de leden." }, 403);
+    if (["test", "verstuur", "plan", "los", "cijfers", "resultaat"].includes(b.actie) && !ik.beheer && !ik.brieven) return uit({ fout: "Je hebt geen toegang tot de nieuwsbrieven." }, 403);
     if (b.actie === "status") {
       const l = await lijsten(), acc = await brevo("/account"); let a = null; try { a = await afzender(); } catch { /* nog geen afzender */ }
       return uit({ gekoppeld: true, aantallen: { ...Object.fromEntries(Object.entries(l).map(([k, v]) => [k, v.aantal])), A: await ledental(l) }, afzender: a?.email ?? "", eigenDomein: !!a?.email.endsWith("@kunst-veredelt.be"), plan: acc.plan ?? [] });
