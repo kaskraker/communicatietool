@@ -13,7 +13,8 @@
       const { data: { session } } = await sb.auth.getSession(); DB.ik = null;
       if (!session) return 'uit';
       if (!los(await sb.rpc('kv_aanmelden'))) return los(await sb.rpc('kva_aanmelden')) ? 'dirigent' : 'geen';
-      DB.ik = los(await sb.from('kv_team').select('*').eq('user_id', session.user.id).single()); return 'ok';
+      DB.ik = los(await sb.from('kv_team').select('*').eq('user_id', session.user.id).single());
+      if (!DB.ik.beheer) DB.ik.wat = los(await sb.rpc('kva_aanmelden'))?.wat || []; return 'ok';
     },
     in: (email, password) => sb.auth.signInWithPassword({ email, password }),
     nieuw: (email, password) => sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } }),
@@ -37,12 +38,7 @@
     },
     /* kan = de kalender stuurt ook de aanwezigheden aan */
     kan: false,
-    async komt(id) {
-      const m = los(await sb.from('kva_momenten').select('id,groepen,voor').eq('kal', id).eq('verborgen', false).maybeSingle()); if (!m) return null;
-      const [l, a] = (await Promise.all([sb.rpc('kva_namen'), sb.from('kva_aanwezig').select('lid,antwoord').eq('moment', m.id)])).map(los);
-      const wie = new Set(l.filter(x => !x.gestopt && m.groepen.some(g => g in x.groepen) && (!m.voor || (x.groepen[m.groepen[0]] || '').split(', ').some(d => m.voor.includes(d)))).map(x => x.id)), tel = w => a.filter(x => wie.has(x.lid) && x.antwoord === w).length;
-      return { leden: wie.size, ja: tel('ja'), nee: tel('nee') };
-    },
+    async komt(id) { return los(await sb.rpc('kv_komt', { p_kal: id })) },
     async mails() {
       return los(await sb.from('kv_brieven').select('id,g:inhoud->>g,verzonden,gepland,door').or('verzonden.not.is.null,gepland.not.is.null')).map(r => ({ id: r.id, g: r.g, by: namen[r.door] || '', ...stand(r) }));
     },
@@ -84,7 +80,8 @@
     async schrijf() {
       if (DB.bezig || !DB.wacht) return; DB.bezig = true;
       const { ev, L } = DB.wacht, werk = []; DB.wacht = null;
-      for (const [t, rij] of [['kv_data', ev], ['kv_brieven', L]]) {
+      for (const [t, rij, recht] of [['kv_data', ev, 'kalender'], ['kv_brieven', L, 'brieven']]) {
+        if (!DB.ik.beheer && !DB.ik[recht]) continue;
         const nu = new Set();
         for (const o of rij) { nu.add(t + ':' + o.id); if (!o.verz && !o.plan && bekend.get(t + ':' + o.id)?.j !== kap(o)) werk.push([t, o.id, kap(o)]) }
         for (const k of bekend.keys()) if (k.startsWith(t + ':') && !nu.has(k)) werk.push([t, k.slice(t.length + 1), null]);
