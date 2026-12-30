@@ -58,6 +58,17 @@
       if (error && !/exist|duplicate/i.test(error.message)) throw error;
       return `${URL_}/storage/v1/object/public/kv-mail/${pad}`;
     },
+    /* live: wie is waar bezig, en een seintje als iemand iets bewaart. Lukt dat niet, dan werkt de rest gewoon door */
+    kanaal: null, mij: null,
+    async live(wie, bewaard) {
+      try {
+        await sb.realtime.setAuth(); const ik = DB.ik.user_id, k = DB.kanaal = sb.channel('kv-team', { config: { private: true, presence: { key: ik } } });
+        k.on('presence', { event: 'sync' }, () => wie(Object.entries(k.presenceState()).filter(([u]) => u !== ik).flatMap(([, l]) => l)))
+          .on('broadcast', { event: 'bewaard' }, bewaard)
+          .subscribe(st => { if (st === 'SUBSCRIBED' && DB.mij) k.track(DB.mij) });
+      } catch {}
+    },
+    zit(mij) { DB.mij = mij; if (DB.kanaal?.state === 'joined') DB.kanaal.track(mij) },
     /* enkel wat veranderd is gaat naar de databank, één ding tegelijk */
     bezig: false, wacht: null, timer: 0,
     bewaar(ev, L) { DB.wacht = { ev, L }; clearTimeout(DB.timer); DB.status('Bewaren…'); DB.timer = setTimeout(DB.schrijf, 700) },
@@ -79,7 +90,7 @@
           if (!r.length) { DB.wacht = null; DB.bezig = false; DB.status('Bewaard'); return DB.botsing() }
           bekend.set(k, { j, s: r[0].bijgewerkt });
         }
-        DB.bezig = false; if (DB.wacht) DB.schrijf(); else DB.status('Bewaard');
+        DB.bezig = false; if (werk.length) DB.kanaal?.send({ type: 'broadcast', event: 'bewaard', payload: {} }); if (DB.wacht) DB.schrijf(); else DB.status('Bewaard');
       } catch (e) {
         DB.bezig = false; if (e?.code === '23505') return DB.botsing();
         DB.wacht ??= { ev, L }; DB.status('Niet bewaard, we proberen opnieuw'); DB.timer = setTimeout(DB.schrijf, 6000);
