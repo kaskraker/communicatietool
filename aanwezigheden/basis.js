@@ -6,8 +6,8 @@ const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=
 const D=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)},iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const nu=()=>iso(new Date()),lang=k=>`${DG[D(k).getDay()]} ${D(k).getDate()} ${MD[D(k).getMonth()]}`,wanneer=k=>k===nu()?'vandaag':k===iso(plus(new Date(),1))?'morgen':lang(k),groot=s=>s[0].toUpperCase()+s.slice(1);
 const heet=m=>m.titel||(m.soort==='repetitie'?'Repetitie':'Optreden');
-/* een dirigent hoort bij elke deelgroep van dat orkest */const LEIDT=['Dirigent'];
-const hoort=(l,m)=>(!l.gestopt||m.dag<=l.gestopt)&&m.groepen.some(k=>k in l.groepen)&&(!m.voor||m.voor.includes(l.groepen[m.groepen[0]])||LEIDT.includes(l.groepen[m.groepen[0]]));
+/* wie bij starters én gevorderden speelt: "Starters, Gevorderden" */const dl=s=>(s||'').split(', ');
+const hoort=(l,m)=>(!l.gestopt||m.dag<=l.gestopt)&&m.groepen.some(k=>k in l.groepen)&&(!m.voor||dl(l.groepen[m.groepen[0]]).some(x=>m.voor.includes(x)));
 const PD={info:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5v.1',ok:'M5 12.5l4.5 4.500L19 7.500',x:'M6 6l12 12M18 6L6 18',back:'M15 5l-7 7 7 7',vr:'M9 5l7 7-7 7',plus:'M12 5v14M5 12h14',deel:'M8 12h11M14 6l6 6-6 6M4 5v14',pen:'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'};
 const I=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${PD[n]}"/></svg>`;
 let tt=0;const toast=t=>{const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,4200)};
