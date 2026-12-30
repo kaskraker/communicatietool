@@ -5,8 +5,8 @@ const DG=['zondag','maandag','dinsdag','woensdag','donderdag','vrijdag','zaterda
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const D=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)},iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const nu=()=>iso(new Date()),lang=k=>`${DG[D(k).getDay()]} ${D(k).getDate()} ${MD[D(k).getMonth()]}`,wanneer=k=>k===nu()?'vandaag':k===iso(plus(new Date(),1))?'morgen':lang(k),groot=s=>s[0].toUpperCase()+s.slice(1);
-const heet=m=>m.titel||(m.soort==='optreden'?'Optreden':'Repetitie');
-const hoort=(l,m)=>m.groep in l.groepen&&(!m.voor||m.voor.includes(l.groepen[m.groep]));
+const heet=m=>m.titel||(m.soort==='repetitie'?'Repetitie':'Optreden');
+const hoort=(l,m)=>m.groepen.some(k=>k in l.groepen)&&(!m.voor||m.voor.includes(l.groepen[m.groepen[0]]));
 const PD={info:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5v.1',ok:'M5 12.5l4.5 4.500L19 7.500',x:'M6 6l12 12M18 6L6 18',back:'M15 5l-7 7 7 7',vr:'M9 5l7 7-7 7',plus:'M12 5v14M5 12h14',deel:'M8 12h11M14 6l6 6-6 6M4 5v14',pen:'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3'};
 const I=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${PD[n]}"/></svg>`;
 let tt=0;const toast=t=>{const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,4200)};
@@ -22,7 +22,7 @@ function dagen(y){if(DV[y])return DV[y];const f={},v={},z=(d,t,s)=>{const k=iso(
  return DV[y]={f,v}}
 const feest=k=>dagen(+k.slice(0,4)).f[k],vakantie=k=>dagen(+k.slice(0,4)).v[k];
 /* ---------- proef: verzonnen mensen, bewaard in deze browser ---------- */
-const PR={sl:'kva-proef-2',lees(){let d;try{d=JSON.parse(localStorage.getItem(PR.sl))}catch{}if(d?.op===nu())return d;return PR.maak()},
+const PR={sl:'kva-proef-3',lees(){let d;try{d=JSON.parse(localStorage.getItem(PR.sl))}catch{}if(d?.op===nu())return d;return PR.maak()},
  schrijf(d){PR.d=d;try{localStorage.setItem(PR.sl,JSON.stringify(d))}catch{}return d},
  maak(){let n=0;const id=()=>'p'+(++n),leden=[],momenten=[],aanwezig=[];
   const zet=(g,l)=>l.split(',').forEach(x=>{const[naam,s]=x.split(':');leden.push({id:id(),naam:naam+' (proef)',groepen:{[g]:s},code:String(n).padStart(32,'0')})});
@@ -31,8 +31,9 @@ const PR={sl:'kva-proef-2',lees(){let d;try{d=JSON.parse(localStorage.getItem(PR
   zet('HM',['An','Bert','Carla','Dirk','Els','Frank','Greet','Hugo','Ilse','Johan','Katrien','Luc','Mia','Nico','Olga','Patrick','Rita','Stijn','Tine','Urbain','Veerle','Wim','Yves','Zita','Bram','Celine','Daan','Elise','Gust','Hilde D.','Ines','Joris','Karel','Lies','Marc','Nele','Oscar','Pol','Reinhilde','Sofie D.','Tom','Ward'].map((x,i)=>x+':'+['Klarinet','Dwarsfluit','Trompet','Saxofoon','Hoorn','Trombone','Slagwerk'][i%7]).join(','));
   for(const[n,g,s]of[['Lien','MF','Slagwerk'],['Kobe','HM','Slagwerk'],['Fien','HM','Dwarsfluit'],['Noor','MF','Klarinet']])leden.find(l=>l.naam===n+' (proef)').groepen[g]=s;
   const v=plus(new Date(),0),dag=(w,k)=>iso(plus(v,((w-v.getDay()+7)%7)+7*k));
-  for(const[g,w,u]of[['DB',v.getDay(),'16u30'],['MF',0,'9u'],['HM',0,'10u15']])for(let k=-5;k<7;k++)momenten.push({id:id(),groep:g,dag:dag(w,k),uur:u,soort:'repetitie',titel:'',plaats:'Cultuurfabriek',voor:null,afgelast:k===4});
-  for(const g of['DB','HM'])momenten.push({id:id(),groep:g,dag:dag(6,5),uur:'20u',soort:'optreden',titel:'Voorbeeldconcert',plaats:'Evenementenhal',voor:null,afgelast:false});
+  for(const[g,w,u]of[['DB',v.getDay(),'16u30'],['MF',0,'9u'],['HM',0,'10u15']])for(let k=-5;k<7;k++)momenten.push({id:id(),groepen:[g],dag:dag(w,k),uur:u,soort:'repetitie',titel:'',plaats:'Cultuurfabriek',voor:null,afgelast:k===4});
+  for(const[gr,n,k,t,u,p]of[[['HM','DB','MF'],7,2,'Voorbeeldreceptie','11u30','Cultuurfabriek'],[['HM','DB'],6,5,'Voorbeeldconcert','20u','Evenementenhal'],[['MF'],6,4,'Voorbeeldoptreden jeugd','15u','Cultuurfabriek'],[['HM','DB','MF'],0,-5,'Vorig voorbeeldconcert','16u','Cultuurfabriek']])momenten.push({id:id(),groepen:gr,dag:dag(n%7,k),uur:u,soort:'optreden',titel:t,plaats:p,voor:null,afgelast:false,tegen:k>0?iso(plus(D(dag(n%7,k)),-7)):null});
+  const kal=[{id:'k1',d:dag(6,9),t:'Voorbeeldstoet',h:'14u',p:'Marktplaats',g:['DB']},{id:'k2',d:dag(0,12),t:'Voorbeelduitstap',h:'',p:'',g:['HM','DB','MF']}];
   let z=7;const r=()=>(z=z*16807%2147483647)/2147483647;
-  for(const m of momenten)leden.forEach((l,i)=>{if(!hoort(l,m))return;const x=r(),vast=i%11===3;if(m.dag<nu())aanwezig.push({moment:m.id,lid:l.id,antwoord:x<.1?'nee':null,er:!(x<.17||(vast&&x<.95))});else if(m.soort==='optreden'){if(x<.65)aanwezig.push({moment:m.id,lid:l.id,antwoord:x<.12?'nee':'ja',er:null})}else if(x<.12)aanwezig.push({moment:m.id,lid:l.id,antwoord:'nee',er:null})});
-  return PR.schrijf({op:nu(),leden,momenten,aanwezig,n})}};
+  for(const m of momenten)leden.forEach((l,i)=>{if(!hoort(l,m))return;const x=r(),vast=i%11===3;if(m.dag<nu())aanwezig.push({moment:m.id,lid:l.id,antwoord:x<.1?'nee':null,er:!(x<.17||(vast&&x<.95))});else if(m.soort!=='repetitie'){if(x<.65)aanwezig.push({moment:m.id,lid:l.id,antwoord:x<.12?'nee':'ja',er:null})}else if(x<.12)aanwezig.push({moment:m.id,lid:l.id,antwoord:'nee',er:null})});
+  return PR.schrijf({op:nu(),leden,momenten,aanwezig,kal,n})}};

@@ -395,7 +395,7 @@ async function mailtitel(t,{K,px,w,kleur,midden,wit}){
  R.forEach((r,n)=>{let p=midden?(B-br(r))/2:0;[...r].forEach((ch,i)=>{if(i)p+=x.measureText(r[i-1]+ch).width-x.measureText(r[i-1]).width-x.measureText(ch).width;x.fillText(ch,p,px*.84+n*lh);p+=x.measureText(ch).width+sp+(ch===' '?ws:0)})});
  return{u:await DB.mailbeeld(await blobVan(c)),B,H}}
 async function mailHtml(l){
- const fan=l.g==='F',g=GL[l.g],K=kp(l),ac=g[1],bg=fan?'#F4F1EB':'#ffffff',ln=fan?'#d9d1c1':'#E2E2E2',FF="font-family:TTC,'Helvetica Neue',Helvetica,Arial,sans-serif;",px=v=>parseFloat(v);
+ const fan=l.g==='F',g=GL[l.g],K=kp(l),ac=g[1],bg=fan?'#F4F1EB':'#ffffff',ln=fan?'#d9d1c1':'#E2E2E2',FF="font-family:TTC,'Google Sans','Helvetica Neue',Helvetica,Arial,sans-serif;",px=v=>parseFloat(v);
  const tx=s=>esc(s).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g,`<a href="$1" style="color:${ac}">$1</a>`).replace(/\n/g,'<br>');
  const veilig=u=>/^https?:\/\//i.test(u||'')?esc(u):/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(u||'')?'mailto:'+esc(u):/^[\w-]+(\.[\w-]+)+/.test(u||'')?'https://'+esc(u):'';
  const ti=async(t,o,st='')=>{if(!t)return'';const r=await mailtitel(t,o);return`<img src="${r.u}" width="${r.B}" alt="${esc(t)}" style="display:block;${o.midden?'margin:0 auto;':''}width:${r.B}px;max-width:100%;height:auto;border:0;${FF}font-size:${Math.round(o.px*.8)}px;font-weight:bold;color:${o.kleur};${st}">`};
