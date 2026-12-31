@@ -1,7 +1,7 @@
 /* Openbaar inschrijfformulier: stuurt enkel naar kv-inschrijven. Iemand van KV keurt elke inschrijving goed. */
 const SBU='https://zgwpvryzfibbzrxyhfee.supabase.co',FN=SBU+'/functions/v1/kv-inschrijven';let INST={inschrijven:true,foto:true,contact:'info@kunst-veredelt.be'};
 const G={HM:['Harmonie','#651D32'],DB:['Drumband','#BA0C2F'],MF:['Muziekfabriek','#0076A8']};
-const INS='Dwarsfluit,Hobo,Fagot,Klarinet,Basklarinet,Altsax,Tenorsax,Baritonsax,Hoorn,Trompet,Trombone,Euphonium,Tuba,Slagwerk'.split(','),FAB=['Cello','Gitaar','Piano'];
+const INS='Dwarsfluit,Hobo,Fagot,Klarinet,Basklarinet,Altsax,Tenorsax,Baritonsax,Hoorn,Trompet,Trombone,Euphonium,Bastuba,Slagwerk'.split(','),FAB=['Cello','Gitaar','Piano'];
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),pg=$('pg'),logo=pg.innerHTML;
 const kind=d=>{if(!/^\d{4}-/.test(d))return false;const g=new Date(d+'T00:00'),n=new Date();return g>new Date(n.getFullYear()-18,n.getMonth(),n.getDate())};
 const veld=(id,t,x='',v='')=>`<label class="fd">${t}<input id="${id}" value="${esc(v)}" ${x}></label>`;
