@@ -15,3 +15,12 @@ self.addEventListener('fetch', e => {
     } catch (f) { const b = await c.match(sleutel); if (b) return b; throw f }
   })());
 });
+/* meldingen */
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data.json() } catch {}
+  e.waitUntil(self.registration.showNotification(d.titel || 'Kunst Veredelt', { body: d.tekst || '', icon: '/app-192.png', badge: '/symbool-48.png', lang: 'nl', data: { url: d.url || '/' } }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close(); const u = new URL(e.notification.data?.url || '/', location.origin).href;
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => { const c = l.find(c => c.url.startsWith(u)); return c ? c.focus() : clients.openWindow(u) }));
+});

@@ -728,3 +728,82 @@ revoke all on function public.kv_accounts() from public, anon;
 grant execute on function public.kv_accounts() to authenticated, service_role;
 revoke all on function public.kva_antwoord(text,uuid,text) from public, anon;
 grant execute on function public.kva_antwoord(text,uuid,text) to authenticated;
+
+
+-- logboek en prullenmand (1 januari 2027): kv_logt hangt aan kv_data, kv_brieven en kva_leden (a_log_weg voor het wissen, z_log na toevoegen of wijzigen)
+create table public.kv_log (id bigint generated always as identity primary key, op timestamptz not null default now(), wie text not null default '', wat text not null, sleutel text not null, naam text not null default '', actie text not null check (actie in ('nieuw','gewijzigd','weg')), oud jsonb, bij jsonb, terug timestamptz);
+alter table public.kv_log enable row level security;
+revoke all on public.kv_log from anon, authenticated;
+CREATE OR REPLACE FUNCTION public.kv_geschiedenis()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  if not public.kv_beheer() then raise exception 'geen recht' using errcode='42501'; end if;
+  return jsonb_build_object(
+    'weg',(select coalesce(jsonb_agg(jsonb_build_object('id',x.id,'op',x.op,'wie',x.wie,'wat',x.wat,'naam',x.naam,'d',x.oud->'inhoud'->>'d') order by x.op desc),'[]'::jsonb) from (select l.* from public.kv_log l where l.actie='weg' and l.terug is null and l.op>now()-interval '30 days' order by l.op desc limit 200) x),
+    'log',(select coalesce(jsonb_agg(jsonb_build_object('op',x.op,'wie',x.wie,'wat',x.wat,'naam',x.naam,'actie',x.actie) order by x.op desc),'[]'::jsonb) from (select * from public.kv_log where op>now()-interval '30 days' order by op desc limit 100) x));
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.kv_herstel(p_id bigint)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare l public.kv_log;
+begin
+  if not public.kv_beheer() then raise exception 'geen recht' using errcode='42501'; end if;
+  select * into l from public.kv_log where id=p_id and actie='weg' and terug is null for update;
+  if not found then return false; end if;
+  if l.wat='kv_data' then
+    insert into public.kv_data(id,inhoud,door) values(l.sleutel,l.oud->'inhoud',(select auth.uid())) on conflict(id) do nothing;
+    if not found then return false; end if;
+    insert into public.kva_aanwezig(moment,lid,antwoord,er) select m.id,k.id,a->>'antwoord',(a->>'er')::boolean from jsonb_array_elements(coalesce(l.bij->'aanwezig','[]'::jsonb)) a join public.kva_momenten m on m.kal=l.sleutel join public.kva_leden k on k.id=(a->>'lid')::uuid on conflict(moment,lid) do nothing;
+  elsif l.wat='kv_brieven' then
+    insert into public.kv_brieven(id,inhoud,door,campagne,verzonden) values(l.sleutel,l.oud->'inhoud',(select auth.uid()),(l.oud->>'campagne')::bigint,(l.oud->>'verzonden')::timestamptz) on conflict(id) do nothing;
+    if not found then return false; end if;
+  else
+    insert into public.kva_leden select (jsonb_populate_record(null::public.kva_leden,l.oud)).* on conflict do nothing;
+    if not found then return false; end if;
+    insert into public.kva_aanwezig select (jsonb_populate_record(null::public.kva_aanwezig,a)).* from jsonb_array_elements(l.bij->'aanwezig') a where exists(select 1 from public.kva_momenten m where m.id=(a->>'moment')::uuid) on conflict do nothing;
+    insert into public.kva_lidgeld select (jsonb_populate_record(null::public.kva_lidgeld,g)).* from jsonb_array_elements(l.bij->'lidgeld') g where exists(select 1 from public.kva_werkjaar w where w.id=g->>'werkjaar') on conflict do nothing;
+  end if;
+  update public.kv_log set terug=now(),oud=null,bij=null where id=l.id;
+  return true;
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.kv_logt()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare r jsonb:=case when tg_op='DELETE' then to_jsonb(old) else to_jsonb(new) end; o jsonb:=case when tg_op='INSERT' then null else to_jsonb(old) end; v_wie text; v_naam text; v_bij jsonb; v_actie text:=case tg_op when 'INSERT' then 'nieuw' when 'UPDATE' then 'gewijzigd' else 'weg' end;
+begin
+  if tg_op='UPDATE' then
+    if tg_table_name='kva_leden' and o-'uitgenodigd'=r-'uitgenodigd' then return new; end if;
+    if tg_table_name<>'kva_leden' and o->'inhoud'=r->'inhoud' then return new; end if;
+  end if;
+  select naam into v_wie from public.kv_team where user_id=(select auth.uid());
+  v_wie:=coalesce(v_wie,'');
+  v_naam:=left(coalesce(case tg_table_name when 'kva_leden' then r->>'naam' when 'kv_data' then r->'inhoud'->>'t' else nullif(btrim(concat_ws(' ',r->'inhoud'->>'t',r->'inhoud'->>'t2')),'') end,''),120);
+  /* wie een halfuur aan hetzelfde werkt, krijgt één regel */
+  if tg_op='UPDATE' and exists(select 1 from public.kv_log where wat=tg_table_name and sleutel=r->>'id' and wie=v_wie and actie<>'weg' and op>now()-interval '30 minutes') then return new; end if;
+  if tg_op='DELETE' then
+    if tg_table_name='kv_data' then
+      select jsonb_build_object('aanwezig',coalesce(jsonb_agg(jsonb_build_object('lid',a.lid,'antwoord',a.antwoord,'er',a.er)),'[]'::jsonb)) into v_bij from public.kva_momenten m join public.kva_aanwezig a on a.moment=m.id where m.kal=r->>'id';
+    elsif tg_table_name='kva_leden' then
+      v_bij:=jsonb_build_object('aanwezig',(select coalesce(jsonb_agg(to_jsonb(a)),'[]'::jsonb) from public.kva_aanwezig a where a.lid=(r->>'id')::uuid),'lidgeld',(select coalesce(jsonb_agg(to_jsonb(g)),'[]'::jsonb) from public.kva_lidgeld g where g.lid=(r->>'id')::uuid));
+    end if;
+  end if;
+  /* na 30 dagen gaat alles uit het logboek */
+  delete from public.kv_log where op<now()-interval '30 days';
+  insert into public.kv_log(wie,wat,sleutel,naam,actie,oud,bij) values(v_wie,tg_table_name,r->>'id',v_naam,v_actie,case when tg_op='DELETE' then r end,v_bij);
+  return case when tg_op='DELETE' then old else new end;
+end $function$
+;
