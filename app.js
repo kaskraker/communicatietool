@@ -307,7 +307,12 @@ function all(){queueMicrotask(spoor);
  if(l){canvas();insp()}else S.v==='home'?home():S.v==='lez'?lezers():S.v==='aan'?aanw():cal();if(S.v!=='aan')AIN=false;save()}
 const re=()=>{canvas();insp();mark()};
 function pick(i){if(sel===i)return;sel=i;document.querySelectorAll('#cv [data-w]').forEach(w=>w.classList.toggle('sel',+w.dataset.w===i));insp()}
-const box=h=>{const d=$('dlg');d.className='';d.innerHTML=h+`<button type="button" class="dx" data-x aria-label="Sluiten">${I('x')}</button>`;if(!d.open)d.showModal();d.scrollTop=0};
+let invul=false;/* is er al iets ingevuld in dit venster? */
+const box=h=>{const d=$('dlg');if(!d.open)invul=false;d.className='';d.innerHTML=`<div class="dxs"><button type="button" class="dx" data-x aria-label="Sluiten">${I('x')}</button></div>`+h;if(!d.open)d.showModal();d.scrollTop=0;if(document.activeElement?.classList.contains('dx'))document.activeElement.blur()};
+/* naast een venster klikken sluit het, behalve als er al iets ingevuld is */
+let naast=false;const buiten=(d,e)=>{const r=d.getBoundingClientRect();return e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)};$('dlg').addEventListener('mousedown',e=>naast=buiten($('dlg'),e));$('dlg').addEventListener('click',e=>{if(naast&&buiten($('dlg'),e)){if(!invul)$('dlg').close()}else if(e.target.closest('form button'))invul=true});$('dlg').addEventListener('input',()=>invul=true);
+/* ook een klik op het menu sluit een venster bij Aanwezigheden */
+document.addEventListener('pointerdown',()=>{if(S?.v==='aan')KVF()?.sluit?.()},true);
 
 const kies=(so,...id)=>id.find(f=>PH[f])||Object.keys(PH).find(f=>PH[f][2]===so)||'';
 const wf=e=>SITE.find(x=>x[3]===e.w)?.[4]||'';
