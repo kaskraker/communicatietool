@@ -67,6 +67,6 @@ h2.k{font-size:22px;margin:0 0 12px}
 .leg_{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:28px;font-size:15px;color:var(--soft)}.leg_ span{display:flex;gap:8px;align-items:center}.leg_ i{width:12px;height:12px;border-radius:50%;background:var(--c)}
 @media(max-width:860px){.ch_.ov_{border-width:2px}}
 .pfk2{padding-right:0}.pfk2 h2{padding-right:34px}.pfk2 .sub{font-size:15px}@media(min-width:861px){dialog.pfd{width:372px}}
-.pfi span{display:block;white-space:pre-line}
+.pfi .lbs{display:flex;flex-wrap:wrap;gap:6px;margin:0}.pfi b+.lbs{margin-top:7px}.pfi .lbs .gp{margin:0;color:#fff;font-size:14px;line-height:1.35;padding:3px 11px}
 
 .kopdr{display:none}.lnk2+.dr_{margin-left:22px}.dr_~.mnd:first-of-type{margin-top:18px}
