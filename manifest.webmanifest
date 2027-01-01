@@ -1,16 +1,43 @@
 {
-  "name": "KV App",
-  "short_name": "KV App",
-  "id": "/",
-  "start_url": "/",
-  "scope": "/",
-  "lang": "nl",
-  "display": "standalone",
-  "background_color": "#F4F1EB",
-  "theme_color": "#F4F1EB",
-  "icons": [
-    { "src": "/app-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/app-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/app-rand-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
-  ]
+ "name": "KV App",
+ "short_name": "KV App",
+ "id": "/",
+ "start_url": "/",
+ "scope": "/",
+ "lang": "nl",
+ "display": "standalone",
+ "background_color": "#F4F1EB",
+ "theme_color": "#F4F1EB",
+ "icons": [
+  {
+   "src": "/app-vrij-48.png",
+   "sizes": "48x48",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/app-vrij-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/app-vrij-256.png",
+   "sizes": "256x256",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/app-vrij-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/app-rand-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
 }
