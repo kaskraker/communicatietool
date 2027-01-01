@@ -45,6 +45,8 @@
     async laad() {
       const [d, b, w, f, t, a] = (await Promise.all([sb.from('kv_data').select('id,inhoud,bijgewerkt,door'), sb.from('kv_brieven').select('id,inhoud,bijgewerkt,verzonden,gepland,door').order('bijgewerkt', { ascending: false }), sb.from('kv_web').select('*').order('d'), sb.from('kv_fotos').select('*').order('sinds'), sb.from('kv_team').select('user_id,naam'), sb.from('kv_archief').select('id,datum,titel,groep,door').order('datum', { ascending: false })])).map(los);
       DB.kan = !(await sb.from('kva_momenten').select('kal').limit(1)).error;
+      /* de inschrijvingen staan pas in de app als de databank ze kent */
+      DB.ins = !(await sb.rpc('kv_inslijst', { p_kal: '' })).error;
       bekend.clear(); namen = Object.fromEntries(t.map(x => [x.user_id, x.naam]));
       const ev = d.map(r => { const o = { ...r.inhoud, id: r.id, by: namen[r.door] || '', at: r.bijgewerkt }; bekend.set('kv_data:' + r.id, { j: kap(o), s: r.bijgewerkt }); return o });
       const L = b.map(r => { const o = { ...r.inhoud, id: r.id, ...stand(r), by: namen[r.door] || '', at: r.bijgewerkt }; bekend.set('kv_brieven:' + r.id, { j: kap(o), s: r.bijgewerkt }); return o });
