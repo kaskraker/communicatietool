@@ -929,3 +929,55 @@ grant select, insert on public.kv_geheim to service_role;
 grant select, delete on public.kv_push to service_role;
 grant select, insert, update on public.kv_berichten to service_role;
 grant select, update on public.kv_herinnerd to service_role;
+
+-- wie helpt? (1 januari 2027); de taken staan in kv_data.inhoud->hulp
+create table public.kv_hulp (id uuid primary key default gen_random_uuid(), kal text not null, taak text not null, lid uuid references public.kva_leden(id) on delete set null, naam text not null check (length(btrim(naam)) between 1 and 80), noot text not null default '' check (length(noot)<=80), op timestamptz not null default now(), unique(kal,taak,naam));
+alter table public.kv_hulp enable row level security; revoke all on public.kv_hulp from anon, authenticated;
+grant select, insert, update, delete on public.kv_hulp to authenticated;
+create policy kv_hulp_team on public.kv_hulp for all to authenticated using ((select public.kv_magkal())) with check ((select public.kv_magkal()));
+CREATE OR REPLACE FUNCTION public.kva_help(p_code text, p_kal text, p_taak text, p_naam text, p_aan boolean)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare w record; t jsonb; n integer;
+begin
+  select * into w from public.kva_hulpwie(p_code);
+  if not found or not (p_naam=any(w.namen)) then return 'nee'; end if;
+  select x into t from jsonb_array_elements((select i->'items' from public.kva_hulp(p_code) i)) q, jsonb_array_elements(q->'taken') x where q->>'k'=p_kal and (q->>'open')::boolean and x->>'id'=p_taak;
+  if t is null then return 'nee'; end if;
+  if not p_aan then delete from public.kv_hulp where kal=p_kal and taak=p_taak and naam=p_naam; return 'ok'; end if;
+  perform pg_advisory_xact_lock(hashtext(p_kal||p_taak));
+  select count(*) into n from public.kv_hulp where kal=p_kal and taak=p_taak and naam<>p_naam;
+  if coalesce((t->>'a')::integer,0)>0 and n>=(t->>'a')::integer then return 'vol'; end if;
+  insert into public.kv_hulp(kal,taak,lid,naam) values(p_kal,p_taak,w.lid,p_naam) on conflict(kal,taak,naam) do nothing;
+  return 'ok';
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.kva_hulp(p_code text)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  with w as (select * from public.kva_hulpwie(p_code)),
+  k as (select d.id,d.inhoud i,(select coalesce(array_agg(x order by x),'{}') from jsonb_array_elements_text(case when jsonb_typeof(d.inhoud->'g')='array' then d.inhoud->'g' else '[]'::jsonb end) x where x in ('HM','DB','MF')) g
+    from public.kv_data d where jsonb_typeof(d.inhoud->'hulp'->'taken')='array' and d.inhoud->>'d' ~ '^\d{4}-\d{2}-\d{2}$' and d.inhoud->>'d'>=to_char(now() at time zone 'Europe/Brussels','YYYY-MM-DD') and not coalesce((d.inhoud->>'af')::boolean,false))
+  select jsonb_build_object('wie',to_jsonb(w.namen),'items',coalesce((select jsonb_agg(jsonb_build_object('k',k.id,'open',coalesce((k.i->'hulp'->>'open')::boolean,false),'taken',
+      (select jsonb_agg(jsonb_build_object('id',t->>'id','n',t->>'n','u',t->>'u','a',t->'a','t',(select count(*) from public.kv_hulp h where h.kal=k.id and h.taak=t->>'id'),'ik',(select coalesce(jsonb_agg(h.naam),'[]'::jsonb) from public.kv_hulp h where h.kal=k.id and h.taak=t->>'id' and h.naam=any(w.namen))) order by o) from jsonb_array_elements(k.i->'hulp'->'taken') with ordinality x(t,o))) order by k.i->>'d',k.i->>'h')
+    from k where cardinality(k.g)>0 and public.kva_hoort(w.groepen,k.g,case when cardinality(k.g)=1 and jsonb_typeof(k.i->'vo')='array' and jsonb_array_length(k.i->'vo')>0 then (select array_agg(x) from jsonb_array_elements_text(k.i->'vo') x) end)
+      and (coalesce((k.i->'hulp'->>'open')::boolean,false) or exists(select 1 from public.kv_hulp h where h.kal=k.id and h.naam=any(w.namen)))),'[]'::jsonb)) from w $function$
+;
+
+CREATE OR REPLACE FUNCTION public.kva_hulpwie(p_code text)
+ RETURNS TABLE(lid uuid, groepen jsonb, namen text[])
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  with ik as (select lower(email) mail from auth.users where id=(select auth.uid()) and email_confirmed_at is not null)
+  select l.id,l.groepen,coalesce((select array_agg(distinct o->>'naam') from jsonb_array_elements(l.ouders) o where lower(o->>'mail')=ik.mail and coalesce(o->>'naam','')<>''),'{}')||array[l.naam]
+  from public.kva_leden l, ik where l.code=p_code and length(p_code)=32 and l.gestopt is null and (ik.mail=any(l.mails) or public.kva_ledenrecht()) $function$
+;
