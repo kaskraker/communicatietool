@@ -807,3 +807,67 @@ begin
   return case when tg_op='DELETE' then old else new end;
 end $function$
 ;
+
+-- meldingen (1 januari 2027); geen rechten voor anon of authenticated, enkel via de functies
+create table public.kv_push (endpoint text primary key, user_id uuid not null references auth.users(id) on delete cascade, sub jsonb not null, sinds timestamptz not null default now());
+create table public.kv_geheim (id text primary key, inhoud jsonb not null);
+create table public.kv_berichten (id bigint generated always as identity primary key, op timestamptz not null default now(), wie text not null, titel text not null check (length(titel) between 1 and 80), tekst text not null default '' check (length(tekst)<=300), groepen text[] not null, voor text[], kal text, toestellen integer not null default 0);
+alter table public.kv_push enable row level security; alter table public.kv_geheim enable row level security; alter table public.kv_berichten enable row level security;
+revoke all on public.kv_push, public.kv_geheim, public.kv_berichten from anon, authenticated;
+CREATE OR REPLACE FUNCTION public.kv_bereik(p_groepen text[], p_voor text[])
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  if not public.kv_magkal() then raise exception 'geen recht' using errcode='42501'; end if;
+  return (select jsonb_build_object('leden',count(distinct lid),'melding',count(distinct lid) filter (where endpoint is not null)) from public.kv_ontvangers(p_groepen,p_voor));
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.kv_mijnberichten()
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select coalesce(jsonb_agg(jsonb_build_object('id',b.id,'op',b.op,'titel',b.titel,'tekst',b.tekst) order by b.op desc),'[]'::jsonb)
+  from (select * from public.kv_berichten b where b.op>now()-interval '10 days' and exists(select 1 from auth.users u join public.kva_leden l on l.gestopt is null and lower(u.email)=any(l.mails) where u.id=(select auth.uid()) and u.email_confirmed_at is not null and public.kva_hoort(l.groepen,b.groepen,b.voor)) order by b.op desc limit 5) b $function$
+;
+
+CREATE OR REPLACE FUNCTION public.kv_ontvangers(p_groepen text[], p_voor text[])
+ RETURNS TABLE(lid uuid, endpoint text, sub jsonb)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select l.id,p.endpoint,p.sub from public.kva_leden l left join auth.users u on lower(u.email)=any(l.mails) and u.email_confirmed_at is not null left join public.kv_push p on p.user_id=u.id
+  where l.gestopt is null and public.kva_hoort(l.groepen,p_groepen,p_voor) $function$
+;
+
+CREATE OR REPLACE FUNCTION public.kv_push_weg(p_endpoint text)
+ RETURNS boolean
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  delete from public.kv_push where endpoint=p_endpoint and user_id=(select auth.uid()); select true $function$
+;
+
+CREATE OR REPLACE FUNCTION public.kv_push_zet(p_sub jsonb)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare u uuid:=(select auth.uid()); e text:=p_sub->>'endpoint';
+begin
+  if u is null or e is null or length(e)>1000 or length(p_sub::text)>2000 or coalesce(p_sub->'keys'->>'p256dh','')='' or coalesce(p_sub->'keys'->>'auth','')=''
+    or e !~ '^https://(fcm\.googleapis\.com|[a-z0-9.-]+\.push\.apple\.com|[a-z0-9.-]+\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com)/' then return false; end if;
+  insert into public.kv_push(endpoint,user_id,sub) values(e,u,jsonb_build_object('endpoint',e,'keys',jsonb_build_object('p256dh',p_sub->'keys'->>'p256dh','auth',p_sub->'keys'->>'auth')))
+    on conflict(endpoint) do update set user_id=excluded.user_id,sub=excluded.sub,sinds=now();
+  delete from public.kv_push where user_id=u and endpoint not in (select endpoint from public.kv_push where user_id=u order by sinds desc limit 10);
+  return true;
+end $function$
+;
