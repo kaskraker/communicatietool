@@ -463,7 +463,7 @@ begin
   if tg_op='DELETE' then update public.kva_momenten set verborgen=true where kal=old.id; return old; end if;
   i:=new.inhoud;
   select coalesce(array_agg(x order by x),'{}') into gr from jsonb_array_elements_text(case when jsonb_typeof(i->'g')='array' then i->'g' else '[]'::jsonb end) x where x in ('HM','DB','MF');
-  vraag:=case when jsonb_typeof(i->'aw')='boolean' then (i->>'aw')::boolean else coalesce(i->>'so','v')<>'i' end and (coalesce(i->>'so','')='r' or coalesce(i->>'s','z')='z');
+  vraag:=case when jsonb_typeof(i->'aw')='boolean' then (i->>'aw')::boolean else coalesce(i->>'so','') in ('r','o') end and (coalesce(i->>'so','')='r' or coalesce(i->>'s','z')='z');
   if not vraag or cardinality(gr)=0 or coalesce(i->>'d','') !~ '^\d{4}-\d{2}-\d{2}$' then
     update public.kva_momenten set verborgen=true where kal=new.id; return new;
   end if;
