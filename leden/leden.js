@@ -25,7 +25,7 @@ function aftel(p){const k=p.agenda.filter(a=>!a.af&&a.d>=nu()&&(!a.s||a.s==='z'|
 const kop=(t,p)=>`${APP_?`<p class="nrapp">${KIJK&&p?`Je kijkt mee met ${esc(p.naam)}. `:''}<a href="../">${KIJK?'Terug':'Terug naar het team'}</a></p>`:''}<div class="top"><h1 tabindex="-1">${t}</h1><img src="../logo-kv-a.png" alt="Kunst Veredelt"></div>${mensen.length>1&&p?`<div class="wie" role="group" aria-label="Voor wie?">${mensen.map((m,i)=>`<button data-wie="${i}" aria-pressed="${i===wie}">${esc(m.naam.split(' ')[0])}${open_(m)?`<i>${open_(m)}</i>`:''}</button>`).join('')}</div>`:''}`;
 /* de app op het beginscherm: één keer vragen, weg te klikken */
 const st_=()=>`<ol class="sub">${BS.stappen().map(x=>`<li>${x}</li>`).join('')}</ol>`;
-const bsk=()=>!BS.tonen()||KIJK?'':`<section class="bsk"><img src="../icoon-192.png" alt=""><div><h2>Zet de app op je beginscherm</h2>${bsu?st_():`<div class="rij"><button class="btn pri" data-bs>${BS.eentik()?'Toevoegen':'Toon hoe'}</button></div>`}</div><button class="bsx" data-bsx aria-label="Niet nu">${I('x')}</button></section>`;
+const bsk=()=>!BS.tonen()||KIJK?'':`<section class="bsk"><img src="../app-192.png" alt=""><div><h2>Zet de app op je beginscherm</h2>${bsu?st_():`<div class="rij"><button class="btn pri" data-bs>${BS.eentik()?'Toevoegen':'Toon hoe'}</button></div>`}</div><button class="bsx" data-bsx aria-label="Niet nu">${I('x')}</button></section>`;
 BS.klaar=()=>{if(mensen.length)teken()};
 const T={
  start(p){const v=p.agenda.filter(vraagt),eerst=p.agenda.filter(a=>!v.includes(a)).slice(0,3);
