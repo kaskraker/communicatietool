@@ -1057,3 +1057,17 @@ do $$ declare r record; d text; begin
     d:=replace(d,'''vo'',case when m.voor is not null then to_jsonb(m.voor) end','''vo'',case when ''DB''=any(k.g) and jsonb_typeof(k.i->''vo'')=''array'' and jsonb_array_length(k.i->''vo'')>0 then k.i->''vo'' end');
     execute d;
   end loop; end $$;
+
+-- openbare activiteiten (op = true): wie niet meespeelt ziet ze als "gast", zonder vraag, antwoord of extra info voor de spelers
+CREATE OR REPLACE FUNCTION public.kva_mij(p_code text) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $function$
+  with dag as (select (now() at time zone 'Europe/Brussels')::date nu), lid as (select * from public.kva_leden where code=p_code and length(p_code)=32 and gestopt is null),
+  k as (select d.id, d.inhoud i, (d.inhoud->>'d')::date dag, case when d.inhoud->>'e' ~ '^\d{4}-\d{2}-\d{2}$' then (d.inhoud->>'e')::date end tot,
+      (select coalesce(array_agg(x order by x),'{}') from jsonb_array_elements_text(case when jsonb_typeof(d.inhoud->'g')='array' then d.inhoud->'g' else '[]'::jsonb end) x where x in ('HM','DB','MF')) g,
+      (select array_agg(x) from jsonb_array_elements_text(case when jsonb_typeof(d.inhoud->'vo')='array' then d.inhoud->'vo' else '[]'::jsonb end) x) vo
+    from public.kv_data d where d.inhoud->>'d' ~ '^\d{4}-\d{2}-\d{2}$')
+  select jsonb_build_object('naam',l.naam,'groepen',l.groepen,
+   'agenda',coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('k',k.id,'t',left(k.i->>'t',120),'d',k.dag,'e',k.tot,'h',nullif(k.i->>'h',''),'p',nullif(k.i->>'p',''),'n',case when h.mee then nullif(k.i->>'n','') end,'so',k.i->>'so','s',k.i->>'s','g',to_jsonb(k.g),'vo',case when 'DB'=any(k.g) then to_jsonb(k.vo) end,'nb',k.i->'nb','top',k.i->'top','af',k.i->'af','bij',nullif(k.i->>'bij',''),'l',case when k.i->>'l' ~ '^https://' then k.i->>'l' end,'lt',k.i->>'lt','gast',case when not h.mee then true end,'m',m.id,'tg',m.tegen,'a',a.antwoord)) order by k.dag,k.i->>'h',k.id)
+      from k cross join lateral (select public.kva_hoort(l.groepen,k.g,case when cardinality(k.g)=1 or 'DB'=any(k.g) then k.vo end) mee) h
+        left join public.kva_momenten m on h.mee and m.kal=k.id and not m.verborgen left join public.kva_aanwezig a on a.moment=m.id and a.lid=l.id, dag
+      where cardinality(k.g)>0 and coalesce(k.tot,k.dag)>=dag.nu and k.dag<=dag.nu+366 and (h.mee or k.i->>'op'='true')),'[]'::jsonb),
+   'momenten','[]'::jsonb) from lid l $function$;

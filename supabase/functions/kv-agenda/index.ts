@@ -1,6 +1,6 @@
 // Kalenderabonnement van één lid (.ics). De persoonlijke code is de sleutel; er staat enkel in wat ook op de eigen pagina staat.
 import { createClient } from "npm:@supabase/supabase-js@2";
-type A = { k: string; t: string; d: string; e?: string; h?: string; p?: string; n?: string; so?: string; s?: string; af?: boolean; l?: string };
+type A = { k: string; t: string; d: string; e?: string; h?: string; p?: string; n?: string; so?: string; s?: string; af?: boolean; gast?: boolean; l?: string };
 const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 /* regels van hoogstens 75 bytes, zoals de norm vraagt */
 const vouw = (r: string) => { const e = new TextEncoder(), o: string[] = []; let s = "", n = 0; for (const c of r) { const b = e.encode(c).length; if (n + b > 73) { o.push(s); s = " "; n = 1; } s += c; n += b; } o.push(s); return o.join("\r\n"); };
@@ -20,7 +20,7 @@ Deno.serve(async (req) => {
       const m = +u[1] * 60 + +(u[2] ?? 0), w = (x: number) => `${dag(a.d, x >= 1440 ? 1 : 0)}T${String(Math.floor(x / 60) % 24).padStart(2, "0")}${String(x % 60).padStart(2, "0")}00`;
       r.push(`DTSTART;TZID=Europe/Brussels:${w(m)}`, `DTEND;TZID=Europe/Brussels:${w(m + 120)}`);
     } else r.push(`DTSTART;VALUE=DATE:${dag(a.d)}`, `DTEND;VALUE=DATE:${dag(tot, 1)}`);
-    r.push(`SUMMARY:${esc((a.af ? "Gaat niet door: " : "") + a.t + (a.s && a.s !== "z" ? " (nog niet zeker)" : ""))}`);
+    r.push(`SUMMARY:${esc((a.af ? "Gaat niet door: " : "") + a.t + (a.s && a.s !== "z" ? " (nog niet zeker)" : "") + (a.gast ? " (kom kijken)" : ""))}`);
     if (a.p) r.push(`LOCATION:${esc(a.p)}`);
     const o = [a.n, a.l].filter(Boolean).join("\n"); if (o) r.push(`DESCRIPTION:${esc(o)}`);
     if (a.af) r.push("STATUS:CANCELLED");
