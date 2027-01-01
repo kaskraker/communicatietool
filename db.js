@@ -35,7 +35,7 @@
     async mijnleden() { return los(await sb.rpc('kva_ik')) || [] },
     async profiel(naam, groepen) { const r = los(await sb.from('kv_team').update({ naam, groepen, groep: groepen.length === 1 ? groepen[0] : 'A' }).eq('user_id', DB.ik.user_id).select('naam,groep')); if (!r.length) throw new Error('niet bewaard'); namen[DB.ik.user_id] = naam },
     wachtwoord: password => sb.auth.updateUser({ password }),
-    async uit() { try { sessionStorage.removeItem('kv-l'); localStorage.removeItem('kv-b') } catch {} await window.MLD?.los(sb); await sb.auth.signOut({ scope: 'local' }); location.reload() },
+    async uit() { try { sessionStorage.removeItem('kv-l'); localStorage.removeItem('kv-b'); localStorage.removeItem('kv-kant') } catch {} await window.MLD?.los(sb); await sb.auth.signOut({ scope: 'local' }); location.reload() },
     async functie(naam, body = {}) {
       const { data, error } = await sb.functions.invoke(naam, { body });
       if (!error) return data;
