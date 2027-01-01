@@ -1043,3 +1043,17 @@ create or replace function public.kv_leesbrief(p_bron text,p_id text) returns te
   union all select a.html from public.kv_archief a,g where p_bron='a' and a.id::text=p_id and (a.groep=any(g.k) or (a.groep='A' and cardinality(g.k)>0)) limit 1 $f$;
 revoke all on function public.kv_mijngroepen(),public.kv_nieuws(),public.kv_leesbrief(text,text) from public,anon;
 grant execute on function public.kv_mijngroepen(),public.kv_nieuws(),public.kv_leesbrief(text,text) to authenticated;
+
+-- vier orkesten in de kalender: een deelgroep van de drumband telt ook als een ander orkest meedoet (harmonie met gevorderden)
+alter table public.kva_momenten drop constraint kva_momenten_voor_check, add constraint kva_momenten_voor_check check (voor is null or cardinality(groepen)=1 or 'DB'=any(groepen));
+create or replace function public.kva_hoort(l jsonb, g text[], v text[]) returns boolean language sql immutable set search_path to '' as $function$
+  select exists(select 1 from unnest(g) x where l ? x and (v is null or (cardinality(g)>1 and x<>'DB') or string_to_array(l->>x,', ') && v)) $function$;
+do $$ declare r record; d text; begin
+  for r in select p.oid from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('kva_mij','kva_hulp','kv_nieuws','kva_spiegel') loop
+    d:=pg_get_functiondef(r.oid);
+    d:=replace(d,'case when cardinality(k.g)=1 and jsonb_typeof','case when (cardinality(k.g)=1 or ''DB''=any(k.g)) and jsonb_typeof');
+    d:=replace(d,'case when cardinality(c.gr)=1 then c.vo end','case when cardinality(c.gr)=1 or ''DB''=any(c.gr) then c.vo end');
+    d:=replace(d,'if cardinality(gr)=1 and jsonb_typeof','if (cardinality(gr)=1 or ''DB''=any(gr)) and jsonb_typeof');
+    d:=replace(d,'''vo'',case when m.voor is not null then to_jsonb(m.voor) end','''vo'',case when ''DB''=any(k.g) and jsonb_typeof(k.i->''vo'')=''array'' and jsonb_array_length(k.i->''vo'')>0 then k.i->''vo'' end');
+    execute d;
+  end loop; end $$;

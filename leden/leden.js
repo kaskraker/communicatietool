@@ -16,8 +16,8 @@ async function lees(){const h=location.hash.slice(1).split('.').filter(geldig).s
 const mk=k=>{const m=MD[D(k).getMonth()];return m==='maart'?'mrt':m.slice(0,3)},tot=a=>a.e&&a.e>a.d?a.e:a.d,over_=k=>Math.round((D(k)-D(nu()))/864e5),rep=a=>a.so==='r',gew=a=>rep(a)&&!a.nb,kan=a=>a.m&&!a.af,/* wat nu een antwoord vraagt: elk optreden, en de repetities van de komende week */vraagt=a=>kan(a)&&(!rep(a)||over_(a.d)<=7),open_=p=>p.agenda.filter(a=>vraagt(a)&&!a.a).length,vn=n=>n.split(' ')[0],ini=n=>n.trim().split(/\s+/).map(x=>x[0]).slice(0,2).join('').toUpperCase();
 const dagen_=a=>tot(a)===a.d?lang(a.d):D(a.d).getMonth()===D(tot(a)).getMonth()?`${D(a.d).getDate()} tot ${D(tot(a)).getDate()} ${MD[D(a.d).getMonth()]}`:`${lang(a.d)} tot ${lang(tot(a))}`;
 /* bij wie in meer orkesten speelt, staat erbij voor welk orkest iets is */
-const lbl=(p,a)=>Object.keys(p.groepen).filter(k=>k in G).length>1?Object.keys(G).every(k=>a.g.includes(k))?'<span class="gp" style="background:#272727">Alle leden</span>':a.g.filter(k=>k in p.groepen).map(k=>`<span class="gp" style="background:${G[k][1]}">${G[k][0]}</span>`).join(''):'';
-const klr=(p,a)=>{const g=a.g.filter(x=>x in p.groepen);return g.length===1?G[g[0]][1]:'#272727'};
+const lbl=(p,a)=>Object.keys(p.groepen).filter(k=>k in G).length>1||dl(p.groepen.DB).length>1?Object.keys(G).every(k=>a.g.includes(k))&&!a.vo?'<span class="gp" style="background:#272727">Alle leden</span>':a.g.filter(k=>k in p.groepen&&(k!=='DB'||!a.vo||dl(p.groepen.DB).some(x=>a.vo.includes(x)))).map(k=>`<span class="gp" style="background:${G[k][1]}">${k==='DB'&&a.vo?.length===1?a.vo[0]:G[k][0]}</span>`).join(''):'';
+const klr=(p,a)=>{const g=a.g.filter(x=>x in p.groepen&&(x!=='DB'||!a.vo||dl(p.groepen.DB).some(y=>a.vo.includes(y))));return g.length===1?G[g[0]][1]:'#272727'};
 /* wie is aangemeld? Een ouder staat bij het kind met een eigen naam, anders is het het lid zelf */
 const ouder=()=>mensen.map(m=>m.hulp?.wie).find(w=>w?.length>1)?.[0]||'',naam=()=>KIJK?mensen[wie].naam:ouder()||mensen[0]?.naam||'',kind=p=>mensen.length>1||(ouder()&&ouder()!==p.naam);
 /* altijd een duidelijke keuze: wie niets aanduidt, telt niet als aanwezig */
