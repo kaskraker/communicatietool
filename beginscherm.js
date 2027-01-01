@@ -1,6 +1,9 @@
 /* De app op het beginscherm: installeren met één tik waar dat kan, anders korte uitleg. */
 (() => {
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
+  /* een app die lang open bleef staan, haalt de nieuwste versie op zodra je terugkomt, behalve als je ergens mee bezig bent */
+  { let v, weg = 0; const merk = async () => { try { return (await fetch('/index.html', { method: 'HEAD', cache: 'no-store' })).headers.get('etag') } catch {} };
+    if (location.protocol === 'https:' && window === top) { merk().then(x => v = x); document.addEventListener('visibilitychange', async () => { if (document.hidden) return weg = Date.now(); if (!weg || Date.now() - weg < 6e5) return; const n = await merk(); if (v && n && n !== v && !document.querySelector('dialog[open]') && !window.BEZIG?.()) location.reload() }) } }
   let vraag = null; const ua = navigator.userAgent, ios = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); vraag = e; BS.klaar() });
   addEventListener('appinstalled', () => { vraag = null; BS.weg(); BS.klaar() });

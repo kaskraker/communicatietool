@@ -9,7 +9,8 @@ self.addEventListener('fetch', e => {
   e.respondWith((async () => {
     const c = await caches.open(K);
     try {
-      const a = await fetch(r);
+      /* GitHub laat de browser bestanden tien minuten bijhouden. Voor de app zelf vragen we telkens na of er iets nieuws is */
+      const a = r.mode === 'navigate' ? await fetch(r.url, { cache: 'no-cache', credentials: 'same-origin' }) : /\.(js|css|html)$/.test(u.pathname) ? await fetch(r, { cache: 'no-cache' }) : await fetch(r);
       if (a.ok && a.status === 200 && !a.redirected) e.waitUntil(c.put(sleutel, a.clone()).catch(() => {}));
       return a;
     } catch (f) { const b = await c.match(sleutel); if (b) return b; throw f }
