@@ -871,3 +871,57 @@ begin
   return true;
 end $function$
 ;
+
+-- herinneringen (1 januari 2027); enkel voor de functie kv-herinner en de dagelijkse taak
+create extension if not exists pg_cron;
+create table public.kv_herinnerd (dag date not null, sleutel text not null, aantal integer not null default 0, primary key (dag, sleutel));
+alter table public.kv_herinnerd enable row level security; revoke all on public.kv_herinnerd from anon, authenticated;
+CREATE OR REPLACE FUNCTION public.kv_herinner_claim(p_sleutel text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin insert into public.kv_herinnerd(dag,sleutel) values((now() at time zone 'Europe/Brussels')::date,p_sleutel) on conflict do nothing; return found; end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.kv_herinner_start()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  if extract(hour from now() at time zone 'Europe/Brussels')<>18 then return; end if;
+  delete from cron.job_run_details where end_time<now()-interval '7 days';
+  if not coalesce((select (inhoud->>'herinner')::boolean from public.kv_instelling where id=1),true) or not exists(select 1 from public.kv_herinneringen(null)) then return; end if;
+  perform net.http_post(url:='https://zgwpvryzfibbzrxyhfee.supabase.co/functions/v1/kv-herinner',body:='{}'::jsonb,headers:=jsonb_build_object('Content-Type','application/json','x-kv-sleutel',(select inhoud->>'sleutel' from public.kv_geheim where id='herinner')),timeout_milliseconds:=60000);
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.kv_herinneringen(p_moment uuid)
+ RETURNS TABLE(endpoint text, sub jsonb, moment uuid, titel text, dag date, uur text, lid uuid, voornaam text, eigen boolean)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  with nu as (select (now() at time zone 'Europe/Brussels')::date d),
+  m as (select m.* from public.kva_momenten m, nu where not m.afgelast and not m.verborgen and m.dag>=nu.d and case when p_moment is not null then m.id=p_moment
+    when m.soort='repetitie' then m.dag=nu.d+1 else coalesce(m.tegen,m.dag-7)-nu.d in (7,1) end)
+  select p.endpoint,p.sub,m.id,coalesce(nullif(m.titel,''),case when m.soort='repetitie' then 'Repetitie' else 'Optreden' end),m.dag,coalesce(m.uur,''),l.id,split_part(l.naam,' ',1),
+    not exists(select 1 from jsonb_array_elements(l.ouders) o where lower(o->>'mail')=lower(u.email))
+  from m join public.kva_leden l on l.gestopt is null and public.kva_hoort(l.groepen,m.groepen,m.voor)
+  left join public.kva_aanwezig a on a.moment=m.id and a.lid=l.id
+  join auth.users u on u.email_confirmed_at is not null and lower(u.email)=any(l.mails) join public.kv_push p on p.user_id=u.id
+  where a.antwoord is null order by m.dag,m.uur $function$
+;
+
+CREATE OR REPLACE FUNCTION public.kv_mag_herinner(p_user uuid, p_moment uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select exists(select 1 from public.kv_team where user_id=p_user and (beheer or kalender)) or exists(select 1 from public.kva_leiding d, unnest(d.wat) w join public.kva_momenten m on m.id=p_moment and split_part(w,':',1)=any(m.groepen) where d.user_id=p_user) $function$
+;
+select cron.schedule('kv-herinner','7 * * * *','select public.kv_herinner_start()');
