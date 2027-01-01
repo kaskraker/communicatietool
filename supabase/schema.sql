@@ -925,3 +925,7 @@ AS $function$
   select exists(select 1 from public.kv_team where user_id=p_user and (beheer or kalender)) or exists(select 1 from public.kva_leiding d, unnest(d.wat) w join public.kva_momenten m on m.id=p_moment and split_part(w,':',1)=any(m.groepen) where d.user_id=p_user) $function$
 ;
 select cron.schedule('kv-herinner','7 * * * *','select public.kv_herinner_start()');
+grant select, insert on public.kv_geheim to service_role;
+grant select, delete on public.kv_push to service_role;
+grant select, insert, update on public.kv_berichten to service_role;
+grant select, update on public.kv_herinnerd to service_role;
