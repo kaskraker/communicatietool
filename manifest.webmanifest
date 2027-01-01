@@ -1,0 +1,16 @@
+{
+  "name": "Kunst Veredelt",
+  "short_name": "Kunst Veredelt",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "lang": "nl",
+  "display": "standalone",
+  "background_color": "#F4F1EB",
+  "theme_color": "#F4F1EB",
+  "icons": [
+    { "src": "/icoon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icoon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icoon-rand-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

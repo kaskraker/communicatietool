@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>KV Communicatietool</title>
-<meta name="robots" content="noindex"><meta name="theme-color" content="#F4F1EB"><meta name="apple-mobile-web-app-title" content="KV"><link rel="icon" href="logo-kv-a.png"><link rel="apple-touch-icon" href="logo-kv-a.png">
+<title>Kunst Veredelt</title>
+<meta name="robots" content="noindex"><meta name="theme-color" content="#F4F1EB"><meta name="apple-mobile-web-app-title" content="Kunst Veredelt"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icoon-192.png"><link rel="apple-touch-icon" href="/icoon-180.png"><script>/* leden gaan meteen naar hun eigen pagina */try{if(localStorage.getItem("kv-thuis")==="leden"&&!location.search&&!location.hash)location.replace("leden/")}catch{}</script>
 <style>
 @font-face{font-family:Lulo;src:url(lulo.woff2);font-display:swap}
 @font-face{font-family:"K-ttc-600";src:url(k-ttc-600.woff2);font-display:swap}
@@ -398,8 +398,12 @@ button.tm{flex-wrap:nowrap!important;width:100%;text-align:left;font:inherit;col
 .xa{display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid #CFC6B4;padding:18px 0 4px}.xa:empty{display:none}.xa button{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 15px 0 11px;border-radius:99px;background:#E9E3D7;font-weight:600;font-size:15px}.xa button:hover{background:#DDD5C5}.xa svg{width:17px;height:17px}
 .xg{font-size:15px;color:var(--soft);margin:14px 0 0}.xg button{font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:4px;min-height:32px}.xs{margin:14px 0 0}.xd .act{position:sticky;bottom:0;background:#F4F1EB;margin-top:14px;padding:10px 0 24px;z-index:2}dialog.xd{padding-bottom:0!important}#x-f:empty{display:none}
 @media(max-width:560px){.xr{grid-template-columns:86px minmax(0,1fr) 40px;gap:0 8px}.xh{margin-left:94px}.xn input{font-size:23px}}
+/* rustige schuifbalken, binnen de ronde hoeken van een venster */
+::-webkit-scrollbar{width:12px;height:12px}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}::-webkit-scrollbar-thumb{background:#C6BCA9;background-clip:padding-box;border:3px solid transparent;border-radius:99px}::-webkit-scrollbar-thumb:hover{background-color:#A89F8D}dialog::-webkit-scrollbar-track{margin-block:26px}::-webkit-scrollbar-button{display:none}@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:#C6BCA9 transparent}}
+@media(min-width:761px){dialog.xd{width:min(660px,calc(100% - 24px))}.xd #x-g{flex-wrap:nowrap}.xal{white-space:nowrap}}
+.bst{margin:18px 0 0;padding-left:22px}.bst li{padding:5px 0}.acl{margin:0 0 14px}.acl>div{border-top:1px solid #CFC6B4;padding:10px 0}.acl>div:last-child{border-bottom:1px solid #CFC6B4}.acl b{display:block;font-weight:600;overflow-wrap:anywhere}.acl span{color:var(--soft);font-size:15px}
 @media print{@page{size:A4 landscape;margin:11mm}body,html,#shell,main{background:#fff!important;height:auto!important;overflow:visible!important;display:block!important}#side,#kall>:not(#months):not(#jprint),.leg,#toast{display:none!important}#jprint{display:block;font:400 20px Lulo,sans-serif;text-transform:uppercase;letter-spacing:-.135em;word-spacing:.16em;margin-bottom:12px}.page{padding:0!important;margin:0!important;max-width:none!important}.jh{font-size:15px!important;margin:14px 0 8px}.jt{grid-template-columns:1fr 1fr;gap:14px;margin-bottom:12px;align-items:start}.jt section{padding:9px 14px}.js{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}.jk i{font-size:13px}.jk b{font-size:23px}.jk small{font-size:12px}.js{margin-top:8px;padding-top:5px}.js button{font-size:12.5px;min-height:0;padding:1.5px 0;grid-template-columns:58px 1fr}.jl.tp{padding:3px 7px;margin:2px -7px;width:calc(100% + 14px)}.jo{grid-template-columns:repeat(4,1fr);gap:11px 26px}.jo section{break-inside:avoid}.jo section>button:first-child{font-size:17px;min-height:0;padding-bottom:3px}.jl{font-size:13.5px;min-height:0;padding:2.5px 0;grid-template-columns:44px 1fr auto}.vak_,.leeg_{font-size:12px;padding:1px 0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style>
 <div id="pop" hidden></div><div id="toast" role="status" hidden></div><dialog id="dlg"></dialog>
 
-<script src="supabase.js"></script><script src="db.js"></script><script src="xlsx.js"></script><script src="app.js"></script></body></html>
+<script src="supabase.js"></script><script src="db.js"></script><script src="xlsx.js"></script><script src="beginscherm.js"></script><script src="app.js"></script></body></html>

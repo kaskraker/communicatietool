@@ -147,6 +147,7 @@ create table public.kva_leden (
   foto text,
   foto_op date,
   nr integer not null,
+  uitgenodigd timestamp with time zone,
   constraint kva_leden_code_key UNIQUE (code),
   constraint kva_leden_nr_key UNIQUE (nr),
   constraint kva_leden_pkey PRIMARY KEY (id),
@@ -360,16 +361,15 @@ end $function$
 ;
 
 CREATE OR REPLACE FUNCTION public.kva_antwoord(p_code text, p_moment uuid, p_antwoord text)
- RETURNS boolean
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
+ RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
 AS $function$
-declare v_lid uuid;
+declare v_lid uuid; v_mail text;
 begin
   if p_antwoord is not null and p_antwoord not in ('ja','nee') then return false; end if;
+  select lower(email) into v_mail from auth.users where id=(select auth.uid()) and email_confirmed_at is not null;
+  if v_mail is null then return false; end if;
   select l.id into v_lid from public.kva_leden l join public.kva_momenten m on m.id=p_moment
-    where l.code=p_code and length(p_code)=32 and l.gestopt is null and not m.verborgen and public.kva_hoort(l.groepen,m.groepen,m.voor)
+    where l.code=p_code and length(p_code)=32 and l.gestopt is null and (v_mail=any(l.mails) or public.kva_ledenrecht()) and not m.verborgen and public.kva_hoort(l.groepen,m.groepen,m.voor)
       and not m.afgelast and m.dag>=(now() at time zone 'Europe/Brussels')::date;
   if v_lid is null then return false; end if;
   insert into public.kva_aanwezig(moment,lid,antwoord) values(p_moment,v_lid,p_antwoord) on conflict(moment,lid) do update set antwoord=excluded.antwoord;
@@ -695,3 +695,36 @@ grant execute on function public.kva_wat to authenticated;
 grant execute on function public.kva_ziet_lid to authenticated;
 
 grant execute on function public.kva_ziet_moment to authenticated;
+
+
+-- accounts (1 januari 2027)
+create table public.kv_codes (mail text not null, op timestamptz not null default now());
+create index kv_codes_mail on public.kv_codes(mail, op);
+alter table public.kv_codes enable row level security;
+revoke all on public.kv_codes from anon, authenticated;
+
+create or replace function public.kv_code_vraag(p_mail text) returns text language plpgsql security definer set search_path to '' as $$
+declare m text:=lower(btrim(p_mail));
+begin
+  perform pg_advisory_xact_lock(hashtext('kv_code_vraag'));
+  delete from public.kv_codes where op<now()-interval '2 days';
+  if not exists(select 1 from public.kv_toegelaten where email=m) and not exists(select 1 from public.kva_leiding where email=m)
+    and not exists(select 1 from public.kva_leden where gestopt is null and m=any(mails)) then return 'onbekend'; end if;
+  if exists(select 1 from public.kv_codes where mail=m and op>now()-interval '45 seconds') or (select count(*) from public.kv_codes where mail=m and op>now()-interval '1 hour')>=5
+    or (select count(*) from public.kv_codes where op>now()-interval '1 day')>=200 then return 'wacht'; end if;
+  insert into public.kv_codes(mail) values(m);
+  return 'ok';
+end $$;
+revoke all on function public.kv_code_vraag(text) from public, anon, authenticated;
+grant execute on function public.kv_code_vraag(text) to service_role;
+
+create or replace function public.kv_accounts() returns jsonb language plpgsql stable security definer set search_path to '' as $$
+begin
+  if not public.kva_ledenrecht() then raise exception 'geen recht' using errcode='42501'; end if;
+  return (select coalesce(jsonb_agg(distinct lower(u.email)),'[]'::jsonb) from auth.users u where u.email_confirmed_at is not null
+    and exists(select 1 from public.kva_leden l where lower(u.email)=any(l.mails)));
+end $$;
+revoke all on function public.kv_accounts() from public, anon;
+grant execute on function public.kv_accounts() to authenticated, service_role;
+revoke all on function public.kva_antwoord(text,uuid,text) from public, anon;
+grant execute on function public.kva_antwoord(text,uuid,text) to authenticated;

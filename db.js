@@ -17,9 +17,19 @@
       if (!DB.ik.beheer) DB.ik.wat = los(await sb.rpc('kva_aanmelden'))?.wat || []; return 'ok';
     },
     in: (email, password) => sb.auth.signInWithPassword({ email, password }),
-    nieuw: (email, password) => sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } }),
+    /* een nieuw account en een vergeten wachtwoord lopen gelijk: een code per mail, en dan zelf een wachtwoord kiezen */
+    code: mail => DB.functie('kv-account', { actie: 'code', mail }),
+    kiest: false, goed: '',
+    async kies(email, code, password) {
+      DB.kiest = true;
+      try {
+        if (DB.goed !== email + code) { const { error } = await sb.auth.verifyOtp({ email, token: code, type: 'recovery' }); if (error) return { error, code: true }; DB.goed = email + code }
+        const { error } = await sb.auth.updateUser({ password });
+        return error && error.code !== 'same_password' ? { error } : {};
+      } finally { DB.kiest = false }
+    },
+    async mijnleden() { return los(await sb.rpc('kva_ik')) || [] },
     async profiel(naam, groepen) { const r = los(await sb.from('kv_team').update({ naam, groepen, groep: groepen.length === 1 ? groepen[0] : 'A' }).eq('user_id', DB.ik.user_id).select('naam,groep')); if (!r.length) throw new Error('niet bewaard'); namen[DB.ik.user_id] = naam },
-    vergeten: email => sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }),
     wachtwoord: password => sb.auth.updateUser({ password }),
     async uit() { await sb.auth.signOut(); location.reload() },
     async functie(naam, body = {}) {
