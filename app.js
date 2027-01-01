@@ -99,7 +99,7 @@ const init=n=>n.trim().split(/\s+/).map(x=>x[0]).slice(0,2).join('').toUpperCase
 /* wie muzikant (of ouder) en beheerder is, wisselt hier van kant */
 const seg=()=>MIJ.length?'<div class="seg2" role="group" aria-label="Kant van de app"><button data-muz aria-pressed="false">Muzikant</button><button aria-pressed="true">Beheer</button></div>':'';
 const rol=()=>{const k=DB.ik,r=[k.beheer?'Beheerder':['brieven','kalender','leden'].filter(x=>k[x]&&!(x==='kalender'&&k.brieven)).map(x=>({brieven:'Nieuwsbrieven',kalender:'Kalender',leden:'Leden'}[x])).join(', '),!k.beheer&&k.wat?.length?'Dirigent van '+watn(k.wat):''].filter(Boolean);return r.join('. ')};
-const wieben=()=>{const k=DB.ik,i=esc(init(k.naam));$('wis').innerHTML=`${seg()}<div class="ikr"><button class="ikn" data-prof><i>${i}</i><span><b>${esc(k.naam)}</b><small>${esc(rol())}</small></span></button><button class="twi" data-v="inst" aria-label="Instellingen" title="Instellingen">${I('rad')}</button></div>`;$('mav').textContent=init(k.naam)};
+const wieben=()=>{const k=DB.ik,i=esc(init(k.naam));$('wis').innerHTML=`${seg()}<div class="ikr"><button class="ikn" data-prof><i>${i}</i><b>${esc(k.naam)}</b></button><button class="twi" data-v="inst" aria-label="Instellingen" title="Instellingen">${I('rad')}</button></div>`;$('mav').textContent=init(k.naam)};
 const kop_=(naam,g)=>`<i class="av" style="background:${kleur(g)}">${esc(init(naam||'?'))}</i>`;
 /* keuze van een groep als gekleurde labels, met echte keuzerondjes eronder */
 const gkies=(n,g)=>`<div class="gks">${Object.entries(GL).map(([k,v])=>`<label style="--c:${kleur(k)}"><input type="radio" name="${n}" value="${k}" ${k===g?'checked':''}><span>${v[0]}</span></label>`).join('')}</div>`;
