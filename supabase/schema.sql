@@ -1071,3 +1071,119 @@ CREATE OR REPLACE FUNCTION public.kva_mij(p_code text) RETURNS jsonb LANGUAGE sq
         left join public.kva_momenten m on h.mee and m.kal=k.id and not m.verborgen left join public.kva_aanwezig a on a.moment=m.id and a.lid=l.id, dag
       where cardinality(k.g)>0 and coalesce(k.tot,k.dag)>=dag.nu and k.dag<=dag.nu+366 and (h.mee or k.i->>'op'='true')),'[]'::jsonb),
    'momenten','[]'::jsonb) from lid l $function$;
+
+-- ---------- inschrijven voor activiteiten (kamp, uitstap, feest). De vragen staan in kv_data.inhoud.ins ----------
+-- antw = gewone antwoorden, gev = gevoelige (medisch, allergie, noodnummer): enkel voor de organisatie, een week na afloop gewist
+create table public.kv_inschrijf (
+  kal text not null, lid uuid not null references public.kva_leden(id) on delete cascade,
+  mee boolean not null, antw jsonb not null default '{}' check (jsonb_typeof(antw)='object' and length(antw::text)<=8000),
+  gev jsonb not null default '{}' check (jsonb_typeof(gev)='object' and length(gev::text)<=8000),
+  betaald numeric(8,2) check (betaald>=0), betaald_op date, door text not null default '' check (length(door)<=120),
+  op timestamptz not null default now(), bij timestamptz not null default now(), primary key (kal,lid));
+create table public.kv_insorg (kal text not null, user_id uuid not null references public.kv_team(user_id) on delete cascade, primary key (kal,user_id));
+alter table public.kv_inschrijf enable row level security; alter table public.kv_insorg enable row level security;
+revoke all on public.kv_inschrijf, public.kv_insorg from anon, authenticated;
+create index kv_inschrijf_lid on public.kv_inschrijf(lid); create index kv_insorg_user on public.kv_insorg(user_id);
+
+-- de activiteit met haar vragen, in een vaste vorm
+create or replace function public.kv_insvan(p_kal text) returns table(i jsonb, ins jsonb, dag date, eind date, sluit date, toe boolean) language sql stable security definer set search_path to '' as $f$
+  select d.inhoud, d.inhoud->'ins', (d.inhoud->>'d')::date, x.eind, x.sluit,
+    not coalesce((d.inhoud->'ins'->>'open')::boolean,false) or coalesce(d.inhoud->>'af','')='true' or x.sluit<(now() at time zone 'Europe/Brussels')::date
+  from public.kv_data d cross join lateral (select
+    case when d.inhoud->>'e' ~ '^\d{4}-\d{2}-\d{2}$' then (d.inhoud->>'e')::date else (d.inhoud->>'d')::date end eind,
+    case when d.inhoud->'ins'->>'tot' ~ '^\d{4}-\d{2}-\d{2}$' then least((d.inhoud->'ins'->>'tot')::date,(d.inhoud->>'d')::date) else (d.inhoud->>'d')::date end sluit) x
+  where d.id=p_kal and jsonb_typeof(d.inhoud->'ins')='object' and d.inhoud->>'d' ~ '^\d{4}-\d{2}-\d{2}$' $f$;
+create or replace function public.kv_insbij(p_groepen jsonb, p_i jsonb) returns boolean language sql immutable set search_path to '' as $f$
+  select public.kva_hoort(p_groepen,g,case when (cardinality(g)=1 or 'DB'=any(g)) and jsonb_typeof(p_i->'vo')='array' and jsonb_array_length(p_i->'vo')>0 then (select array_agg(x) from jsonb_array_elements_text(p_i->'vo') x) end)
+  from (select coalesce(array_agg(x),'{}') g from jsonb_array_elements_text(case when jsonb_typeof(p_i->'g')='array' then p_i->'g' else '[]'::jsonb end) x where x in ('HM','DB','MF')) q $f$;
+create or replace function public.kv_getal(p jsonb) returns numeric language sql immutable set search_path to '' as $f$ select case when jsonb_typeof(p)='number' then greatest((p#>>'{}')::numeric,0) else 0 end $f$;
+-- de prijs: het eerste gezinslid betaalt de gewone prijs, wie een e-mailadres deelt met iemand die al eerder inschreef de gezinsprijs
+create or replace function public.kv_insprijs(p_kal text, p_lid uuid, p_antw jsonb) returns numeric language sql stable security definer set search_path to '' as $f$
+  select (case when jsonb_typeof(v.ins->'pr2')='number' and exists(
+      select 1 from public.kv_inschrijf o join public.kva_leden ol on ol.id=o.lid join public.kva_leden l on l.id=p_lid
+      where o.kal=p_kal and o.mee and o.lid<>p_lid and ol.mails && l.mails
+        and (o.op,o.lid)<(coalesce((select z.op from public.kv_inschrijf z where z.kal=p_kal and z.lid=p_lid and z.mee),'infinity'::timestamptz),p_lid))
+    then public.kv_getal(v.ins->'pr2') else public.kv_getal(v.ins->'pr') end)
+    + coalesce((select sum(public.kv_getal(q->'p')*public.kv_getal(p_antw->(q->>'id'))) from jsonb_array_elements(case when jsonb_typeof(v.ins->'v')='array' then v.ins->'v' else '[]'::jsonb end) q where q->>'s'='aantal'),0)
+  from public.kv_insvan(p_kal) v $f$;
+create or replace function public.kv_insmag(p_kal text) returns boolean language sql stable security definer set search_path to '' as $f$
+  select public.kv_beheer() or (public.kv_magkal() and exists(select 1 from public.kv_insorg where kal=p_kal and user_id=(select auth.uid()))) $f$;
+
+-- kant van de leden
+create or replace function public.kva_ins(p_code text) returns jsonb language sql stable security definer set search_path to '' as $f$
+  select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('k',d.id,'pr',v.ins->'pr','pr2',v.ins->'pr2','tot',v.sluit,'toe',v.toe,'u',nullif(v.ins->>'u',''),'v',coalesce(v.ins->'v','[]'::jsonb),
+      'rek',case when s.mee then nullif(v.ins->>'rek','') end,'bt',nullif(v.ins->>'bt',''),
+      'vol',case when public.kv_getal(v.ins->'max')>0 and not coalesce(s.mee,false) and (select count(*) from public.kv_inschrijf t where t.kal=d.id and t.mee)>=public.kv_getal(v.ins->'max') then true end,
+      'nu',public.kv_insprijs(d.id,w.lid,'{}'),
+      'ik',case when s.kal is not null then jsonb_build_object('mee',s.mee,'antw',s.antw||s.gev,'bedrag',public.kv_insprijs(d.id,w.lid,s.antw),'betaald',s.betaald) end)) order by v.dag),'[]'::jsonb)
+  from public.kva_hulpwie(p_code) w cross join public.kv_data d cross join lateral public.kv_insvan(d.id) v left join public.kv_inschrijf s on s.kal=d.id and s.lid=w.lid
+  where jsonb_typeof(d.inhoud->'ins')='object' and v.eind>=(now() at time zone 'Europe/Brussels')::date and public.kv_insbij(w.groepen,v.i) and (s.kal is not null or coalesce((v.ins->>'open')::boolean,false)) $f$;
+
+create or replace function public.kv_insnakijk(p_ins jsonb, p_antw jsonb, p_streng boolean, out antw jsonb, out gev jsonb, out mist text) language plpgsql immutable set search_path to '' as $f$
+declare q jsonb; w text; x jsonb;
+begin
+  antw:='{}'; gev:='{}';
+  for q in select * from jsonb_array_elements(case when jsonb_typeof(p_ins->'v')='array' then p_ins->'v' else '[]'::jsonb end) loop
+    w:=btrim(left(coalesce(p_antw->>(q->>'id'),''),500)); x:=null;
+    if q->>'s'='aantal' then if w ~ '^\d{1,2}$' then x:=to_jsonb(w::integer); end if;
+    elsif q->>'s'='jn' then if w in ('ja','nee') then x:=to_jsonb(w); end if;
+    elsif q->>'s'='keuze' then if jsonb_typeof(q->'k')='array' and q->'k' ? w then x:=to_jsonb(w); end if;
+    elsif w<>'' then x:=to_jsonb(w); end if;
+    if x is null then if p_streng and coalesce((q->>'m')::boolean,false) then mist:=q->>'id'; return; end if;
+    elsif coalesce((q->>'g')::boolean,false) then gev:=gev||jsonb_build_object(q->>'id',x);
+    else antw:=antw||jsonb_build_object(q->>'id',x); end if;
+  end loop;
+end $f$;
+
+create or replace function public.kva_insdoe(p_code text, p_kal text, p_mee boolean, p_antw jsonb default '{}') returns text language plpgsql security definer set search_path to '' as $f$
+declare w record; v record; s public.kv_inschrijf; n_antw jsonb:='{}'; n_gev jsonb:='{}'; n_mist text;
+begin
+  select * into w from public.kva_hulpwie(p_code); if not found or p_mee is null then return 'nee'; end if;
+  select * into v from public.kv_insvan(p_kal); if not found or not public.kv_insbij(w.groepen,v.i) then return 'nee'; end if;
+  if v.toe then return 'dicht'; end if;
+  perform pg_advisory_xact_lock(hashtext('ins'||p_kal));
+  select * into s from public.kv_inschrijf where kal=p_kal and lid=w.lid;
+  if not p_mee and s.betaald is not null then return 'betaald'; end if;
+  if p_mee and public.kv_getal(v.ins->'max')>0 and not coalesce(s.mee,false) and (select count(*) from public.kv_inschrijf where kal=p_kal and mee)>=public.kv_getal(v.ins->'max') then return 'vol'; end if;
+  if p_mee then select x.antw,x.gev,x.mist into n_antw,n_gev,n_mist from public.kv_insnakijk(v.ins,coalesce(p_antw,'{}'),true) x; if n_mist is not null then return 'vul:'||n_mist; end if; end if;
+  insert into public.kv_inschrijf as t(kal,lid,mee,antw,gev,door) values(p_kal,w.lid,p_mee,n_antw,n_gev,left(coalesce((select u.email from auth.users u where u.id=(select auth.uid())),''),120))
+  on conflict(kal,lid) do update set mee=excluded.mee,antw=excluded.antw,gev=excluded.gev,door=excluded.door,bij=now(),op=case when t.mee and excluded.mee then t.op else now() end;
+  return 'ok';
+end $f$;
+
+-- kant van beheer: wie de kalender beheert ziet de lijst, gevoelige antwoorden enkel de organisatie
+create or replace function public.kv_inslijst(p_kal text) returns jsonb language sql stable security definer set search_path to '' as $f$
+  select case when public.kv_magkal() then jsonb_build_object('mag',public.kv_insmag(p_kal),'org',(select coalesce(jsonb_agg(user_id),'[]'::jsonb) from public.kv_insorg where kal=p_kal),
+    'rijen',(select coalesce(jsonb_agg(jsonb_build_object('lid',l.id,'naam',l.naam,'groepen',l.groepen,'mee',s.mee,'antw',s.antw,'gev',case when public.kv_insmag(p_kal) then s.gev else '{}'::jsonb end,'bedrag',public.kv_insprijs(p_kal,l.id,s.antw),'betaald',s.betaald,'betaald_op',s.betaald_op,'op',s.op) order by l.naam),'[]'::jsonb) from public.kv_inschrijf s join public.kva_leden l on l.id=s.lid where s.kal=p_kal),
+    'rest',(select coalesce(jsonb_agg(jsonb_build_object('lid',l.id,'naam',l.naam) order by l.naam),'[]'::jsonb) from public.kva_leden l, public.kv_insvan(p_kal) v where l.gestopt is null and public.kv_insbij(l.groepen,v.i) and not exists(select 1 from public.kv_inschrijf s where s.kal=p_kal and s.lid=l.id))) end $f$;
+create or replace function public.kv_insbeheer(p_kal text, p_lid uuid, p_wat text) returns text language plpgsql security definer set search_path to '' as $f$
+begin
+  if not public.kv_magkal() then return 'nee'; end if;
+  if p_wat='betaald' then update public.kv_inschrijf set betaald=public.kv_insprijs(p_kal,p_lid,antw),betaald_op=(now() at time zone 'Europe/Brussels')::date where kal=p_kal and lid=p_lid and mee;
+  elsif p_wat='onbetaald' then update public.kv_inschrijf set betaald=null,betaald_op=null where kal=p_kal and lid=p_lid;
+  elsif p_wat='weg' then delete from public.kv_inschrijf where kal=p_kal and lid=p_lid;
+  elsif p_wat='bij' then
+    if not exists(select 1 from public.kv_insvan(p_kal)) or not exists(select 1 from public.kva_leden where id=p_lid and gestopt is null) then return 'nee'; end if;
+    insert into public.kv_inschrijf as t(kal,lid,mee,door) values(p_kal,p_lid,true,coalesce((select naam from public.kv_team where user_id=(select auth.uid())),'')) on conflict(kal,lid) do update set mee=true,op=case when t.mee then t.op else now() end,bij=now();
+  else return 'nee'; end if;
+  return 'ok';
+end $f$;
+-- wie ziet de gevoelige antwoorden? De eerste organisator is wie de inschrijvingen opent; daarna beslissen enkel de organisatie en de beheerder
+create or replace function public.kv_insorgzet(p_kal text, p_wie uuid[]) returns text language plpgsql security definer set search_path to '' as $f$
+begin
+  if not (public.kv_beheer() or (public.kv_magkal() and (public.kv_insmag(p_kal) or (not exists(select 1 from public.kv_insorg where kal=p_kal) and not exists(select 1 from public.kv_inschrijf where kal=p_kal))))) then return 'nee'; end if;
+  if cardinality(p_wie)=0 or cardinality(p_wie)>20 then return 'nee'; end if;
+  delete from public.kv_insorg where kal=p_kal;
+  insert into public.kv_insorg(kal,user_id) select p_kal,user_id from public.kv_team where user_id=any(p_wie) and (beheer or kalender);
+  return 'ok';
+end $f$;
+-- een week na afloop gaan de gevoelige antwoorden weg, na een jaar de hele inschrijving. Ook als de activiteit verwijderd is
+create or replace function public.kv_insopruim() returns void language sql security definer set search_path to '' as $f$
+  update public.kv_inschrijf s set gev='{}' where gev<>'{}' and not exists(select 1 from public.kv_insvan(s.kal) v where v.eind>=(now() at time zone 'Europe/Brussels')::date-7);
+  delete from public.kv_inschrijf s where s.bij<now()-interval '60 days' and not exists(select 1 from public.kv_insvan(s.kal) v where v.eind>=(now() at time zone 'Europe/Brussels')::date-365) $f$;
+do $r$ declare r record; begin
+  for r in select p.oid::regprocedure f,p.proname n from pg_proc p where p.pronamespace='public'::regnamespace and p.proname in ('kv_insvan','kv_insbij','kv_getal','kv_insprijs','kv_insmag','kva_ins','kv_insnakijk','kva_insdoe','kv_inslijst','kv_insbeheer','kv_insorgzet','kv_insopruim') loop
+    execute format('revoke all on function %s from public,anon,authenticated',r.f);
+    if r.n in ('kva_ins','kva_insdoe','kv_inslijst','kv_insbeheer','kv_insorgzet') then execute format('grant execute on function %s to authenticated',r.f); end if;
+  end loop; end $r$;
+select cron.schedule('kv-insopruim','23 3 * * *','select public.kv_insopruim()');
