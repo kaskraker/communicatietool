@@ -981,3 +981,65 @@ AS $function$
   select l.id,l.groepen,coalesce((select array_agg(distinct o->>'naam') from jsonb_array_elements(l.ouders) o where lower(o->>'mail')=ik.mail and coalesce(o->>'naam','')<>''),'{}')||array[l.naam]
   from public.kva_leden l, ik where l.code=p_code and length(p_code)=32 and l.gestopt is null and (ik.mail=any(l.mails) or public.kva_ledenrecht()) $function$
 ;
+
+-- ---------- 1 januari 2027: nieuwe indeling (vervangt oudere versies van deze regels en functies hierboven) ----------
+-- een dirigent mag de kalender zien (niet wijzigen)
+drop policy kv_data_lees on public.kv_data;
+create policy kv_data_lees on public.kv_data for select to authenticated using ((select public.kv_lid()) or cardinality((select public.kva_wat()))>0);
+create or replace function public.kv_komt(p_kal text) returns jsonb language sql stable security definer set search_path to '' as $f$
+  select jsonb_build_object('leden',count(l.id),'ja',count(*) filter (where a.antwoord='ja'),'nee',count(*) filter (where a.antwoord='nee'))
+  from public.kva_momenten m left join public.kva_leden l on l.gestopt is null and public.kva_hoort(l.groepen,m.groepen,m.voor) left join public.kva_aanwezig a on a.moment=m.id and a.lid=l.id
+  where m.kal=p_kal and not m.verborgen and (public.kv_lid() or cardinality(public.kva_wat())>0) group by m.id $f$;
+-- de verstuurde mail bewaren, zodat leden hem in de app kunnen lezen
+alter table public.kv_brieven add column if not exists html text check (length(html)<=900000);
+-- het logboek onthoudt dag, uur en plaats van voor een wijziging
+create or replace function public.kv_logt() returns trigger language plpgsql security definer set search_path to '' as $f$
+declare r jsonb:=case when tg_op='DELETE' then to_jsonb(old) else to_jsonb(new) end; o jsonb:=case when tg_op='INSERT' then null else to_jsonb(old) end; v_wie text; v_naam text; v_bij jsonb; v_actie text:=case tg_op when 'INSERT' then 'nieuw' when 'UPDATE' then 'gewijzigd' else 'weg' end;
+begin
+  if tg_op='UPDATE' then
+    if tg_table_name='kva_leden' and o-'uitgenodigd'=r-'uitgenodigd' then return new; end if;
+    if tg_table_name<>'kva_leden' and o->'inhoud'=r->'inhoud' then return new; end if;
+  end if;
+  select naam into v_wie from public.kv_team where user_id=(select auth.uid());
+  v_wie:=coalesce(v_wie,'');
+  v_naam:=left(coalesce(case tg_table_name when 'kva_leden' then r->>'naam' when 'kv_data' then r->'inhoud'->>'t' else nullif(btrim(concat_ws(' ',r->'inhoud'->>'t',r->'inhoud'->>'t2')),'') end,''),120);
+  /* wie een halfuur aan hetzelfde werkt, krijgt één regel */
+  if tg_op='UPDATE' and exists(select 1 from public.kv_log where wat=tg_table_name and sleutel=r->>'id' and wie=v_wie and actie<>'weg' and op>now()-interval '30 minutes') then return new; end if;
+  if tg_op='UPDATE' and tg_table_name='kv_data' then
+    v_bij:=jsonb_build_object('was',jsonb_build_object('d',coalesce(o->'inhoud'->>'d',''),'h',coalesce(o->'inhoud'->>'h',''),'p',coalesce(o->'inhoud'->>'p',''),'af',coalesce(o->'inhoud'->>'af','false')));
+  end if;
+  if tg_op='DELETE' then
+    if tg_table_name='kv_data' then
+      select jsonb_build_object('aanwezig',coalesce(jsonb_agg(jsonb_build_object('lid',a.lid,'antwoord',a.antwoord,'er',a.er)),'[]'::jsonb)) into v_bij from public.kva_momenten m join public.kva_aanwezig a on a.moment=m.id where m.kal=r->>'id';
+    elsif tg_table_name='kva_leden' then
+      v_bij:=jsonb_build_object('aanwezig',(select coalesce(jsonb_agg(to_jsonb(a)),'[]'::jsonb) from public.kva_aanwezig a where a.lid=(r->>'id')::uuid),'lidgeld',(select coalesce(jsonb_agg(to_jsonb(g)),'[]'::jsonb) from public.kva_lidgeld g where g.lid=(r->>'id')::uuid));
+    end if;
+  end if;
+  /* na 30 dagen gaat alles uit het logboek */
+  delete from public.kv_log where op<now()-interval '30 days';
+  insert into public.kv_log(wie,wat,sleutel,naam,actie,oud,bij) values(v_wie,tg_table_name,r->>'id',v_naam,v_actie,case when tg_op='DELETE' then r end,v_bij);
+  return case when tg_op='DELETE' then old else new end;
+end $f$;
+-- de groepen van wie aangemeld is, over alle gezinsleden heen
+create or replace function public.kv_mijngroepen() returns text[] language sql stable security definer set search_path to '' as $f$
+  select coalesce(array_agg(distinct k),'{}') from auth.users u join public.kva_leden l on l.gestopt is null and lower(u.email)=any(l.mails), jsonb_object_keys(l.groepen) k where u.id=(select auth.uid()) and u.email_confirmed_at is not null $f$;
+-- nieuws voor leden: wat de laatste tien dagen wijzigde, en de laatste nieuwsbrief
+create or replace function public.kv_nieuws() returns jsonb language sql stable security definer set search_path to '' as $f$
+  with g as (select public.kv_mijngroepen() k),
+  mij as (select l.groepen from auth.users u join public.kva_leden l on l.gestopt is null and lower(u.email)=any(l.mails) where u.id=(select auth.uid()) and u.email_confirmed_at is not null),
+  w as (select distinct on (l.sleutel) l.sleutel,l.op,l.bij->'was' was from public.kv_log l where l.wat='kv_data' and l.actie='gewijzigd' and l.bij ? 'was' and l.op>now()-interval '10 days' order by l.sleutel,l.op),
+  c as (select d.id,d.bijgewerkt op,d.inhoud i,w.was,(select coalesce(array_agg(x),'{}') from jsonb_array_elements_text(case when jsonb_typeof(d.inhoud->'g')='array' then d.inhoud->'g' else '[]'::jsonb end) x where x in ('HM','DB','MF')) gr,
+      case when jsonb_typeof(d.inhoud->'vo')='array' and jsonb_array_length(d.inhoud->'vo')>0 then (select array_agg(x) from jsonb_array_elements_text(d.inhoud->'vo') x) end vo
+    from w join public.kv_data d on d.id=w.sleutel where d.inhoud->>'d'>=to_char(now() at time zone 'Europe/Brussels','YYYY-MM-DD') and not exists(select 1 from public.kv_log n where n.wat='kv_data' and n.sleutel=w.sleutel and n.actie='nieuw' and n.op>now()-interval '10 days')),
+  b as (select id::text id,'b' bron,coalesce(verzonden,gepland) op,btrim(concat_ws(' ',inhoud->>'t',inhoud->>'t2')) t from public.kv_brieven,g where html is not null and coalesce(verzonden,gepland)<=now() and (inhoud->>'g'=any(g.k) or (inhoud->>'g'='A' and cardinality(g.k)>0))
+    union all select a.id::text,'a',a.datum,a.titel from public.kv_archief a,g where a.groep=any(g.k) or (a.groep='A' and cardinality(g.k)>0))
+  select jsonb_build_object(
+    'wijzigingen',coalesce((select jsonb_agg(jsonb_build_object('k',c.id,'op',c.op,'t',left(c.i->>'t',120),'d',c.i->>'d','h',coalesce(c.i->>'h',''),'p',coalesce(c.i->>'p',''),'af',coalesce(c.i->>'af','false')='true','was',c.was) order by c.op desc) from c
+      where (c.was->>'d'<>c.i->>'d' or c.was->>'h'<>coalesce(c.i->>'h','') or c.was->>'p'<>coalesce(c.i->>'p','') or c.was->>'af'<>coalesce(c.i->>'af','false')) and cardinality(c.gr)>0 and exists(select 1 from mij where public.kva_hoort(mij.groepen,c.gr,case when cardinality(c.gr)=1 then c.vo end))),'[]'::jsonb),
+    'brief',(select jsonb_build_object('id',b.id,'bron',b.bron,'op',b.op,'t',b.t) from b where b.op>now()-interval '90 days' order by b.op desc limit 1)) $f$;
+create or replace function public.kv_leesbrief(p_bron text,p_id text) returns text language sql stable security definer set search_path to '' as $f$
+  with g as (select public.kv_mijngroepen() k)
+  select html from public.kv_brieven,g where p_bron='b' and id::text=p_id and coalesce(verzonden,gepland)<=now() and (inhoud->>'g'=any(g.k) or (inhoud->>'g'='A' and cardinality(g.k)>0))
+  union all select a.html from public.kv_archief a,g where p_bron='a' and a.id::text=p_id and (a.groep=any(g.k) or (a.groep='A' and cardinality(g.k)>0)) limit 1 $f$;
+revoke all on function public.kv_mijngroepen(),public.kv_nieuws(),public.kv_leesbrief(text,text) from public,anon;
+grant execute on function public.kv_mijngroepen(),public.kv_nieuws(),public.kv_leesbrief(text,text) to authenticated;

@@ -12,7 +12,11 @@
     async sessie() {
       const { data: { session } } = await sb.auth.getSession(); DB.ik = null;
       if (!session) return 'uit';
-      if (!los(await sb.rpc('kv_aanmelden'))) return los(await sb.rpc('kva_aanmelden')) ? 'dirigent' : 'geen';
+      if (!los(await sb.rpc('kv_aanmelden'))) {
+        /* enkel dirigent: kijkt in de kalender en vult aanwezigheden in */
+        const d = los(await sb.rpc('kva_aanmelden')); if (!d) return 'geen';
+        DB.ik = { user_id: session.user.id, naam: d.naam, email: session.user.email, groep: 'A', wat: d.wat || [], dir: true }; return 'ok';
+      }
       DB.ik = los(await sb.from('kv_team').select('*').eq('user_id', session.user.id).single());
       if (!DB.ik.beheer) DB.ik.wat = los(await sb.rpc('kva_aanmelden'))?.wat || []; return 'ok';
     },
@@ -52,6 +56,8 @@
     async mails() {
       return los(await sb.from('kv_brieven').select('id,g:inhoud->>g,verzonden,gepland,door').or('verzonden.not.is.null,gepland.not.is.null')).map(r => ({ id: r.id, g: r.g, by: namen[r.door] || '', ...stand(r) }));
     },
+    /* de mail zoals hij vertrekt: zo kunnen leden hem in de app lezen */
+    async html(id, html) { const r = los(await sb.from('kv_brieven').update({ html }).eq('id', id).select('bijgewerkt')), b = bekend.get('kv_brieven:' + id); if (b && r.length) b.s = r[0].bijgewerkt },
     /* nieuwsbrieven van voor deze app, met hun oorspronkelijke opmaak */
     async oud(id) { return los(await sb.from('kv_archief').select('html').eq('id', id).single()).html },
     /* tijdelijke links: de fotobibliotheek is niet openbaar */
@@ -75,6 +81,7 @@
     /* live: wie is waar bezig, en een seintje als iemand iets bewaart. Lukt dat niet, dan werkt de rest gewoon door */
     kanaal: null, mij: null,
     async live(wie, bewaard) {
+      if (DB.ik.dir) return;
       try {
         await sb.realtime.setAuth(); const ik = DB.ik.user_id, k = DB.kanaal = sb.channel('kv-team', { config: { private: true, presence: { key: ik } } });
         k.on('presence', { event: 'sync' }, () => wie(Object.entries(k.presenceState()).filter(([u]) => u !== ik).flatMap(([, l]) => l)))
