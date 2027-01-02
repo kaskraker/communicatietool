@@ -1,6 +1,6 @@
 /* Voor wie leidt. Optredens staan voorop. Overal duidt een lid zelf aanwezig of afwezig aan:
    wie niets aanduidt, telt nergens als aanwezig. */
-let DOEL={HM:35},PLK=['Repetitielokaal','Cultuurfabriek','Evenementenhal'];let g='DB',tab='op',X={leden:[],momenten:[],aanwezig:[]},mi='',vuil=new Map(),bezig=false;
+let DOEL={HM:35},PLK=['Repetitielokaal','Cultuurfabriek','Evenementenhal','Sint-Amanduskerk'];let g='DB',tab='op',X={leden:[],momenten:[],aanwezig:[]},mi='',vuil=new Map(),bezig=false;
 const LEDEN=new URL('../',location.href.split(/[?#]/)[0]).href;
 /* ingebouwd in de Communicatietool: dan geeft die de kop en de terugknop */
 const APP=(()=>{try{return parent!==window&&parent.KVP||null}catch{return null}})();if(APP){document.body.classList.add('in');APP.hoog();addEventListener('scroll',()=>APP.rol?.(scrollY),{passive:true});$('dlg').addEventListener('close',()=>APP.balk(true))}
